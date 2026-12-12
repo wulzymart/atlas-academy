@@ -31,7 +31,7 @@ const lessonCopy = [
         "result": "The systems are 5 units apart on this measurement scale. The identical third coordinate adds zero to the distance."
       },
       "lab": {
-        "trace": "Paste the code into a plain-text editor and save it as atlas_w1_lab1.py. Open a terminal in the folder where you saved it. Run python3 --version and check the version. Python 3.11 or 3.12 is recommended. Run python3 atlas_w1_lab1.py. On Windows you can use py -3 --version and py -3 atlas_w1_lab1.py. Read the line [5.0, 13.0, 12.0] in the terminal. It lists the distances for pairs A–B, A–C, and B–C. The assert line checks that order and checks that A has distance zero from itself. In the function, zip pairs matching coordinates and hypot computes the length of their differences.",
+        "trace": "Paste the code into a plain-text editor and save it as atlas_w1_lab1.py. Open a terminal in the folder where you saved it. Run python3 --version and check the version. Python 3.11 or 3.12 is recommended. Run python3 atlas_w1_lab1.py. On Windows you can use py -3 --version and py -3 atlas_w1_lab1.py. Read the line [5.0, 13.0, 12.0] in the terminal. It lists the distances for pairs A–B, A–C, and B–C. The assert line checks that order and checks that A has distance zero from itself. If either check fails, Python raises an AssertionError and stops before printing the list. In the function, zip pairs matching coordinates and hypot computes the length of their differences.",
         "debug": "If the terminal cannot find the file, check the current folder and make sure the filename ends in .py. If zip reports unequal lengths, compare the number of coordinates in each row.",
         "challenge": "Change the second coordinate of B and C from 4 to 40 to simulate a change in delay units. Predict which of the three distances stays at 12, then update the expected list on the assert line or temporarily print lengths before it to compare your prediction.",
         "extension": "Divide the converted coordinate by 10 before comparing the vectors, and check that the original distances return."
@@ -123,7 +123,7 @@ const lessonCopy = [
         {
           "heading": "One slope at a time",
           "paragraphs": [
-            "A loss measures how far a model is from its goal. A partial derivative measures how quickly the loss changes when just one input changes. The gradient stores these partial derivatives in input order."
+            "A loss measures how far a model is from its goal. A partial derivative measures how quickly the loss changes when just one input changes. The gradient stores these partial derivatives in input order. When it is nonzero, it points in the direction where the loss rises fastest for a small step of a given length."
           ]
         },
         {
@@ -140,15 +140,16 @@ const lessonCopy = [
         }
       ],
       "example": {
-        "setup": "The loss is f(x,y) = x² + 3y² at (2,1). The gradient there is (4,6).",
+        "setup": "Estimate the gradient of f(x,y) = x² + 3y² at (2,1) with a probe step h = 0.01. The original loss at that point is 7.",
         "steps": [
-          "Calculate the starting loss, 2² + 3 × 1² = 7. For a change of −0.01 in y, the slope predicts 6 × −0.01 = −0.06.",
-          "Keep x at 2 and substitute y = 0.99. The new loss is 4 + 3 × 0.99² = 6.9403."
+          "Hold y at 1. Evaluate f at x = 2.01 and x = 1.99 to get 7.0401 and 6.9601. Their difference is 0.08. Divide by 2h = 0.02 to get a slope of 4 for x.",
+          "Hold x at 2. Evaluate f at y = 1.01 and y = 0.99 to get 7.0603 and 6.9403. Divide the difference, 0.12, by 0.02 to get a slope of 6 for y. The gradient is (4,6).",
+          "Use the slope of 6 to estimate the change when y decreases by 0.01. Add 6 × (−0.01) to the starting loss of 7 to get 6.94."
         ],
         "result": "The estimate is 6.94 and the exact result is 6.9403. The 0.0003 difference comes from curvature over the step."
       },
       "lab": {
-        "trace": "The script perturbs x and then y by h on opposite sides of (2,1). It checks both approximated slopes using isclose and checks the new loss after reducing y.",
+        "trace": "The script repeats these centered differences with h = 0.00001. It checks both approximated slopes using isclose and checks the new loss after reducing y.",
         "debug": "A denominator of h doubles each estimated slope because the two test points are 2 × h apart.",
         "challenge": "After the assertions, print f(x,y+.01). Predict whether it is above or below 7 and estimate the size of the change.",
         "extension": "Compare f(x,y+.01) with f(x+.01,y) to see which input changes the loss more for the same small step."
@@ -236,13 +237,13 @@ const lessonCopy = [
         {
           "heading": "Learn a score from labeled examples",
           "paragraphs": [
-            "Classification predicts a category. Here 0 means genuine and 1 means spam. Each training pair contains an input and its known answer. The loop adjusts weight w so the probabilities better match those answers."
+            "Classification predicts a category. Here 0 means genuine and 1 means spam. Each training pair contains an input and its known answer. Logistic regression predicts a class probability even though its name contains regression. The training loop adjusts weight w so the probabilities better match the known labels."
           ]
         },
         {
           "heading": "Choose when to predict spam",
           "paragraphs": [
-            "The sigmoid function maps the model score w × x to a number between 0 and 1. A decision threshold is the minimum probability that triggers a spam label. A confusion matrix counts actual classes along rows and predicted classes along columns."
+            "The sigmoid function maps the logistic regression score w × x to a probability. A negative score gives a probability below 0.5, zero gives 0.5, and a positive score gives a probability above 0.5. A decision threshold is the minimum probability that triggers a spam label. A confusion matrix counts actual classes along rows and predicted classes along columns."
           ]
         },
         {
@@ -255,8 +256,9 @@ const lessonCopy = [
       "example": {
         "setup": "The test set contains two genuine messages and two spam messages. Compare the program’s thresholds 0.3 and 0.7.",
         "steps": [
-          "At 0.3 one genuine message is blocked and both spam messages are caught. The genuine row is [1,1] and the spam row is [0,2].",
-          "At 0.7 both genuine messages pass and one spam message passes too. The rows are [2,0] and [1,1]."
+          "The trained weight is about 2.163. For the genuine message with x = −0.1, the score is about −0.216 and the sigmoid probability is about 0.446. The message is blocked at threshold 0.3 and passes at 0.7.",
+          "For the spam message with x = 0.1, the score is about 0.216 and the probability is about 0.554. It is caught at 0.3 and missed at 0.7.",
+          "The other genuine message scores about 0.038 and passes both thresholds. The other spam message scores about 0.962 and is caught at both. In actual-class row order, the matrix is [[1,1],[0,2]] at 0.3 and [[2,0],[1,1]] at 0.7."
         ],
         "result": "Raising the threshold trades one false alarm for one missed spam message in this test set."
       },
@@ -675,7 +677,7 @@ const lessonCopy = [
         "setup": "Start with weights (0,0) and training inputs −2, −1, 1, 2.",
         "steps": [
           "The predictions are all zero. Their squared errors are 4, 1, 1, and 4, so training loss is 2.5.",
-          "Each initial gradient is −2.5. Subtracting 0.2 × (−2.5) sets both weights to 0.5. Each residual becomes half its original size."
+          "For each weight, the two active examples contribute error × hidden output values of −4 and −1. The other two contribute zero. Twice the average of these four contributions is −2.5. Subtracting 0.2 × (−2.5) sets both weights to 0.5. Each residual becomes half its original size."
         ],
         "result": "Squaring makes the training loss one quarter of 2.5, or 0.625. Validation loss also drops to one quarter of its starting value."
       },
@@ -774,13 +776,13 @@ const lessonCopy = [
         {
           "heading": "Score the available keys",
           "paragraphs": [
-            "Self-attention compares each token’s query vector with key vectors from the same sequence. The dot product measures alignment. The exercise divides by the square root of the vector length in coordinates, giving more moderate scores as dimension increases."
+            "Self-attention lets each token draw on tokens in the same sequence. The query vector represents what the current token is looking for. Each key vector represents what a candidate token can match against. Take the dot product of the query and each key to score the match. Then divide by the square root of the number of coordinates to moderate the size of the scores."
           ]
         },
         {
           "heading": "Convert scores into a weighted average",
           "paragraphs": [
-            "Softmax exponentiates the scores and divides each by their sum, yielding nonnegative weights that sum to one. A causal mask excludes future tokens so they get weight zero. The output combines value vectors with these weights. This toy script uses the same vectors as queries, keys, and values."
+            "A value vector holds the information that a token contributes if it receives weight. Softmax raises e, the base of natural logarithms, to each available score. Divide each resulting number by the sum of those numbers to get weights that add to one. Multiply each value vector by its weight and add the results. A causal mask excludes future tokens and assigns them weight zero. This exercise reuses the same vectors in all three roles."
           ]
         },
         {
@@ -791,10 +793,11 @@ const lessonCopy = [
         }
       ],
       "example": {
-        "setup": "The second token is (0,1,0,0) and can attend to itself and (1,0,0,0).",
+        "setup": "Use the second token’s query (0,1,0,0). Its available keys are the first token (1,0,0,0) and the second token itself (0,1,0,0).",
         "steps": [
           "The two dot products are 0 and 1. Divide by √4 = 2 to get scores 0 and 0.5.",
-          "Convert to softmax weights about 0.378 and 0.622. Apply them to the corresponding value vectors and give the future token weight zero."
+          "Raise e to 0 to get 1 and to 0.5 to get about 1.649. Divide both by their sum, about 2.649, to get 1/2.649 ≈ 0.378 and 1.649/2.649 ≈ 0.622.",
+          "Multiply the first token’s value vector by 0.378 and the second by 0.622. Add these vectors. The future token has weight zero."
         ],
         "result": "The result is approximately (0.378,0.622,0,0). The second token contributes more to this output than the first."
       },
@@ -1032,7 +1035,7 @@ const lessonCopy = [
         "trace": "The function first checks that it received a probability distribution and a valid p. Then it sorts and accumulates the probabilities. The later assertions check a count of three at 0.95 and the rescaled first probability at 0.7.",
         "debug": "Compare the running total to p before dividing any probabilities. Checking normalized probabilities during selection changes when the loop stops.",
         "challenge": "Print nucleus(v,.51) and nucleus(v,.5). Predict how many tokens survive on either side of that boundary.",
-        "extension": "Try a uniform list of four probabilities of 0.25. Find the smallest p greater than 0.5 that makes three candidates necessary."
+        "extension": "Try nucleus([.25,.25,.25,.25], p) at p = 0.5, 0.51, and 0.75. Predict how many candidates survive at each cutoff."
       },
       "takeaway": "Top-p selects by cumulative probability, then samples from the normalized probabilities of the survivors.",
       "check": "Why are two tokens still enough when the original cutoff increases from 0.7 to 0.8?"
@@ -1339,7 +1342,7 @@ const lessonCopy = [
       "lab": {
         "trace": "The script tests malformed JSON, missing fields, a boolean supplied as a count, a failed range check, and an accepted reply. The assertion checks the five statuses in order.",
         "debug": "If true passes as a count, check for the exact int type. In Python, a broader instance check also treats bool as a subclass of int.",
-        "challenge": "Run validate on an object with total 3 and failed 3. Predict whether the inclusive range allows it.",
+        "challenge": "Run print(validate('{\"total\":3,\"failed\":3}')). Predict whether the inclusive range allows equal counts. The single quotes make this a JSON string for validate to parse.",
         "extension": "Give the object an extra field and compare that response with one that has the two proper fields but a negative count."
       },
       "takeaway": "Syntax, schema, and business rules validate different properties of the same reply.",
@@ -1452,7 +1455,7 @@ const lessonCopy = [
       "lab": {
         "trace": "The four cases check an accepted queue, an extra field, an unknown queue, and invalid JSON. The printed system label comes from the first message’s role.",
         "debug": "If the extra field passes, check whether you tested exact key equality or only verified the presence of queue.",
-        "challenge": "Add a case with {\"queue\":\"access\"} and update the expected result list. Predict whether it passes regardless of the user message.",
+        "challenge": "Append the JSON string '{\"queue\":\"access\"}' to cases and update the expected result list. Predict whether the checker accepts it.",
         "extension": "Add '{\"queue\":\"Billing\"}' and explain why the validator rejects it even though a person can understand the meaning."
       },
       "takeaway": "A system message states expected behavior, and application validation checks the structured reply.",
@@ -1824,7 +1827,7 @@ const lessonCopy = [
       "example": {
         "setup": "Base (1,0) predicts 0 and 3 on held-out inputs (0,2) and (3,−2). The targets are 4 and −1.",
         "steps": [
-          "At b = 0, both base errors have magnitude 4, for mean squared error 16. On the training pairs the gradient is −4, so a 0.5 step sets b to 2.",
+          "At b = 0, both base errors have magnitude 4, for mean squared error 16. On the training pairs, multiply each prediction error by its second coordinate. This gives (1 − 3) × 1 = −2 and (2 − 0) × (−1) = −2. Twice the average is −4, so subtracting 0.5 × (−4) sets b to 2.",
           "Apply b = 2 to each held-out case. Predictions become 0 + 2 × 2 = 4 and 3 + 2 × (−2) = −1."
         ],
         "result": "Held-out loss falls to zero on these two cases. The change came from one adapter value."
@@ -1833,7 +1836,7 @@ const lessonCopy = [
         "trace": "The code checks the gradient, updated b, and unchanged base. It then checks the held-out error before and after the update.",
         "debug": "If the base appears to improve before applying the adapter, inspect arguments to mse. Passing zero selects the base.",
         "challenge": "Change the learning rate from 0.5 to 0.25. Predict the new gain and held-out error before updating the assertions or printing the values before them.",
-        "extension": "Add a held-out case with second coordinate 0. Show how its prediction is identical for both versions."
+        "extension": "After the original assertions, print pred((3,0),0) and pred((3,0),b). Explain why adding the adapter gives the same prediction on this input."
       },
       "takeaway": "A held-out comparison tests whether a correction learned on training examples helps new ones.",
       "check": "Why can this adapter never change the prediction for an input whose second coordinate is zero?"
@@ -2082,7 +2085,7 @@ const lessonCopy = [
         {
           "heading": "Weight each occurrence",
           "paragraphs": [
-            "A repeated term generally raises the score, with smaller gains for later repetitions. BM25 also adjusts for document length so matching a single word in a long document can count less than a match in a short one."
+            "The parameter k controls saturation, or how quickly extra occurrences stop adding much to the score. The parameter b controls length adjustment. At b = 0, the score ignores document length. At b = 1, the adjustment uses the ratio of the document’s length to the average length."
           ]
         },
         {
@@ -2095,8 +2098,9 @@ const lessonCopy = [
       "example": {
         "setup": "Search the ten sample documents for E-17. Every document has two terms, and two documents contain the code.",
         "steps": [
-          "Lowercase and split the titles. E-17 occurs once in the first title and twice in the second. The other eight give a term frequency of zero.",
-          "Plug the two frequencies into BM25 with identical length adjustments. The scores are about 1.482 and 2.037. All other scores are zero."
+          "Lowercase and split the titles. The count n of documents containing E-17 is 2 out of N = 10. The IDF is ln(1 + (10 − 2 + 0.5)/(2 + 0.5)), about 1.482.",
+          "Every title is the average length, so the length adjustment is 1. With k = 1.2, a title with one occurrence gets a term weight of 1 × 2.2/(1 + 1.2) = 1 and a score of about 1.482.",
+          "The two-occurrence title gets a term weight of 2 × 2.2/(2 + 1.2) = 1.375. Multiply by the unrounded IDF to get a score of about 2.037. The other eight have zero occurrences and score zero."
         ],
         "result": "The second title ranks first. Repeating the code raises the score by less than a factor of two."
       },
@@ -2143,7 +2147,7 @@ const lessonCopy = [
         "trace": "The program constructs a dictionary of cosine scores. It asserts late response is highest and that doubling its vector preserves the score.",
         "debug": "If cosine raises empty direction, inspect both the query and the document for all-zero coordinates.",
         "challenge": "Score all three vectors with query (0,1) in a second dictionary. Predict which document will rank first.",
-        "extension": "Add a candidate near (1,0) such as (5,1) and see how a change in direction affects the original query’s ranking."
+        "extension": "After the original assertions, print cosine((1,0),(5,1)) and compare it with scores for late response. Predict whether this candidate would move into first place."
       },
       "takeaway": "Dense ranking compares representations to find meanings that might be expressed with different words.",
       "check": "Why does (6,2) keep the same score as (3,1) for the original query?"
@@ -2259,8 +2263,8 @@ const lessonCopy = [
       "lab": {
         "trace": "The get call either returns a source and time or a missing value. The script tests the exact first answer and counts the two routes that return Unknown.",
         "debug": "If the lookup finds a route but prints the wrong field, check the unpacking order. The row stores the source first.",
-        "challenge": "Print answer(7) and answer(8) after the existing checks. Predict where the change from supported to unknown occurs.",
-        "extension": "Add a row for route 8, then adjust the unknown-count check. Verify the new time and source label are both present."
+        "challenge": "After the existing checks, print answer(7) and answer(8). Record the departure time and source for route 7 and the exact response for route 8.",
+        "extension": "Add records[8] = (\"table-8\",\"15:00\") before building out and change the unknown-count assertion to expect one missing route. Run the code and print answer(8) to verify its time and source."
       },
       "takeaway": "A RAG answer depends on retrieved material. Missing evidence can be reported directly.",
       "check": "Why does a known route’s time pattern give insufficient evidence for a departure time on route 8?"
@@ -2370,10 +2374,10 @@ const lessonCopy = [
         "result": "Kano is the supplier’s city, supported by both p1 and p2. Lagos belongs to the different customer path."
       },
       "lab": {
-        "trace": "The loop runs once per relationship. Its list comprehension builds paths for matching edges only. The assertion checks the destination and both source IDs in order.",
+        "trace": "The loop follows the relationship list [supplier, city] in order. It extends paths only along edges matching the relationship at each step. The assertion checks the destination and both source IDs in order.",
         "debug": "If a customer city appears, verify that both the current node and the relation match before extending a path.",
-        "challenge": "Change the first relation to customer. Update the expected path after predicting the city and its sources.",
-        "extension": "Add a second supplier with its own city and see how the traversal represents multiple answers."
+        "challenge": "Change supplier to customer in the loop’s relationship list. Update the expected path after predicting the city and its sources.",
+        "extension": "Restore the original supplier and city relationship list and assertion. Add a second supplier with its own city and update the assertion to expect both paths."
       },
       "takeaway": "Graph retrieval can preserve the chain of relationships that supports an answer.",
       "check": "Why would citing only the Mill-to-Kano edge leave the answer incomplete?"
@@ -2411,8 +2415,8 @@ const lessonCopy = [
       "lab": {
         "trace": "The script calculates two score lists and selects the first highest enriched score. The assertions check both lists and confirm that returns is absent from the selected body.",
         "debug": "If the bodies receive different raw scores, check that you passed each body alone for raw and only added titles for enriched.",
-        "challenge": "Change the query to sales and fridays. Predict the new enriched scores and update the selection assertion to check the sales body.",
-        "extension": "Rename the returns section to returns desk and compare scores. Explain which part of the label still supplies the missing match."
+        "challenge": "Change q to {\"sales\",\"fridays\"}. Predict the enriched scores, then update the assertion to expect enriched == [2,1] and check rows[i][0] == \"sales\". Both bodies are identical, so use the title to verify which row won.",
+        "extension": "Restore the original returns query and assertion. Rename the returns section to returns desk and run the code again. Compare the score lists with the original run and explain which word in the new title still supplies the match."
       },
       "takeaway": "Authentic surrounding context can distinguish passages with identical wording.",
       "check": "Why does adding the returns title improve ranking without adding a new claim about opening days?"
@@ -2429,7 +2433,7 @@ const lessonCopy = [
         {
           "heading": "Give the search a stopping point",
           "paragraphs": [
-            "After each query, inspect the result for hours. Stop as soon as that field appears. The fixed list limits the number of attempts, and the loop returns unknown if none supplies valid evidence in this example."
+            "After each query, check whether the result contains the hours key. This example accepts any value stored under that key. The fixed list limits the number of attempts, and the loop returns unknown if no result supplies the key."
           ]
         },
         {
