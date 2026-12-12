@@ -56,3 +56,4 @@ function checkWeeks(firstWeek, lastWeek) {
 test('weeks 1–12 contain six complete, distinct lessons per week', () => checkWeeks(1, 12));
 test('weeks 13–24 contain six complete, distinct lessons per week', () => checkWeeks(13, 24));
 test('weeks 25–36 contain six complete, distinct lessons per week', () => checkWeeks(25, 36));
+test('weeks 37–48 contain six complete, distinct lessons per week', () => checkWeeks(37, 48));

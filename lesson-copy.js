@@ -4533,4 +4533,892 @@ const lessonCopy = [
       check: "Why would reporting only the one accepted measurement hide two distinct reasons for low yield?",
     },
   ],
+  [
+    {
+      goal: "Compare two estimates of a synthetic measurement mean when some values are missing.",
+      sections: [
+        { heading: "Group by what you know", paragraphs: ["A stratum is a group defined by recorded information such as age band. Missing at random assumes that within a band the chance of recording a value does not depend on the hidden value. Missing completely at random requires independence from age as well."] },
+        { heading: "Give each band its population share", paragraphs: ["A complete-case mean averages the measured people. A stratified mean weights each band's observed mean by its original population share. Revisit Week 36's ETL lesson for the distinction between None and zero. A band with no measurements cannot supply its own mean."] },
+        { heading: "Test sensitivity to hidden values", paragraphs: ["Imputation fills in assumed values. Substituting one number for several readings understates their variability. If 20% are missing, lowering their assumed mean by five units lowers the overall mean by one unit."] }
+      ],
+      example: { setup: "Four younger readings are 1, 2, 2, and 3. Four older cases have one reading of 8 and three missing.", steps: ["Add the five measured readings and divide by five to get 16 ÷ 5 = 3.2.", "Find means of 2 and 8 within the two equally sized bands. Weight each by one-half to get 5."], result: "The adjusted estimate gives the older band its population share and relies on one observed value for that band." },
+      lab: { trace: "Follow the None filter and compare the denominator in complete with the denominator in adjusted. The assertion checks 3.2 and 5.", debug: "If a band has no observed mean, report that the group cannot supply an observed mean.", challenge: "After the assertions, compute mean([1,2,2,3,8,4,4,4]), then replace the three fours after 8 with twelves. Compare each result to 5.", extension: "Calculate the missing fraction for each band and explain which group each observed mean is asked to represent." },
+      takeaway: "Age weighting restores the target age mix under assumptions about the hidden values.",
+      check: "What must the reading of 8 represent for the adjusted estimate to be reasonable?",
+    },
+    {
+      goal: "Estimate an event rate from a registry that samples two groups at different rates.",
+      sections: [
+        { heading: "Follow the selection process", paragraphs: ["The target population is the group you want to describe. Referral, attendance, and follow-up determine who reaches the analysis. A large registry can estimate its own event rate precisely and still overrepresent people who differ in risk."] },
+        { heading: "Scale counts by the chance of inclusion", paragraphs: ["Give each included person weight 1 ÷ their inclusion probability when that probability is known and positive. Use the same weights for events and population counts. A very small probability gives a single record a large influence."] },
+        { heading: "A shared entry rule can induce an association", paragraphs: ["Suppose two traits independently occur in half the population and people enter if they have either. Among those without the first trait, every enrollee has the second. Among those with the first, half do. Enrollment is a shared effect of the traits, called a collider."] }
+      ],
+      example: { setup: "Groups A and B have 80 and 20 eligible people. A contributes 20 cases and two events. B contributes 20 cases and eight events.", steps: ["Compute the crude or unadjusted rate 10 ÷ 40 = 25%. The inclusion probabilities are one-quarter and one.", "Weight A's counts by four and B's by one. Add weighted events 8 + 8 and weighted counts 80 + 20 to get 16%."], result: "The weighted rate estimates the target rate if survivors of selection represent their respective groups." },
+      lab: { trace: "Read each tuple as sample count, event count, and inclusion probability. The assertion checks both rates and a weighted count of 100.", debug: "If the fraction exceeds one, check whether the same weights were used for events and counts.", challenge: "In a copy, set A's inclusion probability to .05. The weighted count becomes 420 and the weighted event count 48. Increase A's event count to three and predict the new fraction.", extension: "Compute the effect of one additional event in B under the same weights and compare with one additional event in A." },
+      takeaway: "Ask who can enter the registry before generalizing its event rate.",
+      check: "Why does sampling the same number from A and B distort their population shares?",
+    },
+    {
+      goal: "Use the same age mix to compare two exposure groups with different baseline risks.",
+      sections: [
+        { heading: "Identify a shared cause", paragraphs: ["An exposure is a condition being compared. A confounder influences both exposure and outcome. If age influences each, raw exposure rates mix the exposure comparison with differences in age."] },
+        { heading: "Hold the age mix fixed", paragraphs: ["Calculate risks for each exposure and age combination. Direct standardization averages the age-specific risks using the same age weights for both arms. A causal interpretation requires appropriate measurement of common causes and evidence for each contributing comparison."] },
+        { heading: "Keep the question in view", paragraphs: ["A mediator lies on the path through which exposure affects outcome. If an intervention improves completion by shortening delays, adjusting for delay changes the estimand, the specific effect you want to estimate."] }
+      ],
+      example: { setup: "Younger cases have 10% risk and older cases 40% in both groups. The exposed arm is 80% older and the other arm is 20% older.", steps: ["The exposed crude rate is .2 × .1 + .8 × .4 = .34. The other crude rate is .8 × .1 + .2 × .4 = .16.", "Apply equal age weights to each. Both standardized rates are .5 × .1 + .5 × .4 = .25."], result: "The raw difference disappears when the comparison uses the same age mix in this fixture." },
+      lab: { trace: "Read each row as events and people, younger then older. The assertion checks the crude and standardized rates for both arms.", debug: "If the standardized rates differ, check that the age weights are identical in both arms.", challenge: "In a copy of risks, give the first row weight .7 and the second .3. Verify each standardized rate is about .19, allowing for rounding.", extension: "Remove the older cell in one arm. Describe what additional assumption would be needed to compute its standardized risk." },
+      takeaway: "Standardization uses a common population mix and requires evidence for each contributing cell.",
+      check: "Why do the two crude rates differ even though the risks match within each age band?",
+    },
+    {
+      goal: "Calculate how rare events affect both detection and reviewer workload.",
+      sections: [
+        { heading: "Read the alert counts", paragraphs: ["True positives are flagged events. False positives are alerts on non-events. False negatives are missed events and true negatives are correctly unflagged non-events. Recall divides detected events by all events. Precision divides detected events by all alerts."] },
+        { heading: "Start with the event fraction", paragraphs: ["Prevalence is the fraction with events. Accuracy can look high when nearly everyone has the same label. Multiply the event fraction by recall for the true-alert share and the non-event fraction by its false-positive rate for the false-alert share."] },
+        { heading: "Training prevalence can differ from deployment", paragraphs: ["Balanced training batches expose a model to rare labels. If only class proportions shift and the features within each class behave the same, probability odds can be multiplied by the ratio of deployment to training prior odds. From 50% to 10% prevalence that factor is 1/9."] }
+      ],
+      example: { setup: "Five of 100 records have events. Compare flagging nobody with catching four events while issuing eight false alerts.", steps: ["Flagging nobody gives 95% accuracy, zero recall, and undefined precision because there are no alerts.", "Flagging 12 gives precision 4 ÷ 12, recall 4 ÷ 5, and accuracy (4 + 87) ÷ 100 = 91%."], result: "The lower accuracy comes with four detections and 12 reviews." },
+      lab: { trace: "Follow each denominator in metrics. The assertion checks both rules and represents undefined precision as None.", debug: "If recall and precision swap, trace whether each denominator counts events or alerts.", challenge: "After the assertions, try metrics(80,834,20,9066). This approximates 1% prevalence, 80% recall, and the original false-positive rate of 8 ÷ 95 among 10,000 people.", extension: "Compare the reviews per detection in the probe with three in the original example." },
+      takeaway: "For rare outcomes, report detection and alert workload alongside accuracy.",
+      check: "How can accuracy fall when the model starts to detect real events?",
+    },
+    {
+      goal: "Detect leakage when encounters from one person enter both training and test data.",
+      sections: [
+        { heading: "Split people first", paragraphs: ["Training data teaches a model and test data measures its performance on held-out examples. Encounters for one person share familiar traits. For new-person evaluation, group all encounters for an identity before splitting, resolving aliases where the data support that."] },
+        { heading: "Match the split to the intended use", paragraphs: ["Forecasting the next visit of returning people can call for time separation. Revisit Week 36's OMOP CDM lesson for the difference between person and visit identifiers. Features observed after prediction time cause leakage even when identities are separated."] },
+        { heading: "Fit preprocessing on training only", paragraphs: ["With training values 2 and 4 and a test value of 30, the training mean is 3 and the combined mean 12. Filling a missing training value with 12 imports held-out information even if you have never seen its outcome label."] }
+      ],
+      example: { setup: "People A, B, C, and D each have visits 1 and 2.", steps: ["Hold out visit 2 and every person still appears via visit 1. Four identities are shared.", "Hold out C and D instead. A and B contribute four training rows and C and D contribute four test rows, with no shared identities."], result: "The row counts are the same but only the second split evaluates people unseen during training." },
+      lab: { trace: "Read train & held as the intersection of the identity sets. The assertions check both kinds of split.", debug: "If neither split overlaps, check whether the set members are person IDs or whole person-visit tuples.", challenge: "After the assertions, add visits 3 through 20 for A. Compare the fraction of people held out by the C and D split with the held-out fraction of rows.", extension: "For forecasting a returning person's next visit, describe a date cutoff and what features would already be available at it." },
+      takeaway: "Split at the unit you need to generalize to, and fit preprocessing using training data.",
+      check: "Why does holding out visit 2 fail to test performance on new people?",
+    },
+    {
+      goal: "Build a person-level cohort summary and explain how dropping missing values changes its event rate.",
+      sections: [
+        { heading: "Fix the entry encounter", paragraphs: ["Each fictional row gives a person ID, a visit order, an unnamed numeric feature in arbitrary units, and a binary label where 1 means an event. The earliest visit is the index encounter, which fixes the point at which the person enters this cohort."] },
+        { heading: "Show denominators before and after filtering", paragraphs: ["Apply this week's Class imbalance and Missing at random lessons by counting people and events both before and after excluding missing features. In line with Patient-level split, hold out E and F before estimating the training feature mean."] },
+        { heading: "Recognize what the fixture can establish", paragraphs: ["The fixture contains invented values without site data or dates. Its summaries show which exclusions change the event fraction. Finding the cause of missingness would require further evidence."] }
+      ],
+      example: { setup: "A–F produce seven rows because A has a later encounter. B and E lack features at index.", steps: ["Keep each person's earliest row. Two of six people have events at index. Dropping missing features leaves one event among four people.", "For the training mean exclude E and F. The available training values are 2, 4, and 6, averaging 4."], result: "The output shows 4 for the training mean and rates of one-third and one-quarter. A's later event stays outside the cohort summary." },
+      lab: { trace: "Follow setdefault, which keeps the first value assigned to each key. The assertion checks six people, both event rates, and the training mean.", debug: "If A's later event counts, inspect the sort key and look for an assignment that overwrites an earlier row.", challenge: "In a copy, replace F's feature 8 with 800. Predict which original assertions change and verify your reasoning.", extension: "Add a fictional site table keyed by person, then tally missing features and denominators for each site." },
+      takeaway: "One row per person makes the denominators interpretable, and a training-only mean protects future evaluation.",
+      check: "Why does dropping B's index row change the numerator as well as the denominator?",
+    },
+  ],
+  [
+    {
+      goal: "Check whether groups given the same predicted risk experience events at that rate.",
+      sections: [
+        { heading: "Compare probabilities with outcomes", paragraphs: ["Calibration asks whether forecasts agree with event frequencies at a stated horizon, such as 30 days. Among comparable people forecast at 20%, expect roughly one in five events over that period. Week 37's Class imbalance lesson explains the event-fraction denominator."] },
+        { heading: "Plot predicted and observed fractions", paragraphs: ["A reliability diagram places mean prediction on the horizontal axis and observed event fraction on the vertical axis. Below the diagonal means overprediction. Broad bins can hide opposing errors and tiny bins fluctuate."] },
+        { heading: "Assess a correction on independent cases", paragraphs: ["One recalibration method transforms log odds, the log of p divided by 1−p, with a slope and intercept. With zero intercept and slope one-half, 0.90 maps to about 0.75. Probabilities of exactly zero and one need special handling."] }
+      ],
+      example: { setup: "Four cases get 0.1 and four get 0.9. There is one event in the first group and three in the second.", steps: ["Compute observed frequencies 1 ÷ 4 = .25 and 3 ÷ 4 = .75, giving differences of +.15 and −.15 from prediction.", "Replace the two forecasts with .25 and .75. The lower group still ranks below the higher group."], result: "Overall means originally agreed at .50 even though both bins had errors. The replacement fits these eight cases only." },
+      lab: { trace: "Follow the score-keyed label lists. The assertions check equal overall means and both original bin summaries.", debug: "If you see just one summary, check that scores remain separate keys before averaging the labels.", challenge: "After the assertions, try a new label list with 20 cases per bin, with 4 low-bin and 16 high-bin events. Compare errors for the original and revised scores.", extension: "Draw the original and revised reliability points and label each group's sample size." },
+      takeaway: "Calibration describes groups of forecasts, so inspect bins as well as the overall mean.",
+      check: "How can an overall mean be right while both score groups are miscalibrated?",
+    },
+    {
+      goal: "Compute AUROC by comparing every event score with every non-event score.",
+      sections: [
+        { heading: "Read the threshold curve", paragraphs: ["Lowering the cutoff usually flags more people. The ROC curve plots recall against the false-positive rate, the fraction of non-events flagged, across cutoffs. AUROC is its area and measures discrimination, the separation of event and non-event scores."] },
+        { heading: "Count wins and ties", paragraphs: ["For each event and non-event pair, count one for a higher event score and half for a tie. Divide by the number of pairs. Any transformation that preserves order and ties preserves AUROC."] },
+        { heading: "Connect ranking with workload", paragraphs: ["At 80% recall among 50 events, detect 40. With 950 non-events, a 5% false-positive rate adds about 48 alerts, and a 2% rate adds 19. Similar AUROC can hide these differences at the operating cutoff."] }
+      ],
+      example: { setup: "Event scores are .8 and .4. Non-event scores are .4 and .2.", steps: ["The .8 wins both comparisons. The event .4 ties one and wins one.", "Divide the three wins plus half a tie by four to get .875. Squaring scores preserves all comparisons here."], result: "The model retains its ranking score after squaring even though .8 becomes .64." },
+      lab: { trace: "Read the nested pair comparisons in auc. The assertion checks equal areas before and after squaring.", debug: "If a tie receives a full point, look for a greater-than-or-equal comparison in the win term.", challenge: "After the assertions, call auc([.8,.4],[.4,.2,.8]). Predict the tie and loss counts for the six pairs.", extension: "Use two score lists with the same ordering and count how many cross a fixed numerical cutoff before and after transformation." },
+      takeaway: "AUROC summarizes ranking. A deployed threshold has its own sensitivity and review workload.",
+      check: "Why can squaring probabilities preserve AUROC and still change the alert count?",
+    },
+    {
+      goal: "Calculate average precision and compare it with the event fraction.",
+      sections: [
+        { heading: "Walk down the ranking", paragraphs: ["As in Week 37's Class imbalance lesson, precision measures events among alerts and recall measures events found among all events. Select all cases at each score before measuring either quantity, including tied cases together."] },
+        { heading: "Weight precision by recall gained", paragraphs: ["Average precision adds the precision at each step multiplied by that step's increase in recall. Other area conventions such as trapezoidal interpolation can differ. The event fraction provides the expected precision of uninformative selection."] },
+        { heading: "Consider a different case mix", paragraphs: ["With recall .8 and false-positive rate .1, prevalence .2 gives precision about 67%. At prevalence .02 it is about 14%, even with the same recall. Compare areas using the same label definition and population."] }
+      ],
+      example: { setup: "Six cases have two events, at ranks one and three.", steps: ["The first event adds .5 recall with precision 1. The second rank adds no recall.", "The third adds .5 recall with precision 2/3. Add .5 × 1 + .5 × 2/3 = 5/6."], result: "The printed average precision .833 exceeds the event fraction .333 on this small fixture." },
+      lab: { trace: "Trace the group count, cumulative selected count, and increment added to ap. The assertion checks 5/6 within rounding tolerance.", debug: "If ordering the rows within a tie affects the result, group the scores before adding to ap.", challenge: "In a copy, tie all six scores and change the expected ap to events ÷ number of rows. Explain why recall moves from zero to one in one step.", extension: "Tie the second event with the preceding non-event only and verify whether the score changes for this particular ordering." },
+      takeaway: "Average precision describes performance over thresholds in a specific population.",
+      check: "Why do thresholds that add only non-events contribute zero directly to average precision?",
+    },
+    {
+      goal: "Measure squared probability error against a reference fixed before evaluation.",
+      sections: [
+        { heading: "Score a forecast against what happened", paragraphs: ["For an event, subtract its label 1 from its forecast and square the error. For a non-event use label 0. The Brier score averages these losses, with lower scores better. If the true risk is q, forecasting q minimizes expected squared error."] },
+        { heading: "Compare like with like", paragraphs: ["Brier skill is one minus the ratio of model loss to a positive reference loss. The reference can be a constant forecast learned from training. A positive skill means the model reduced loss on those cases."] },
+        { heading: "Look at grouped frequencies too", paragraphs: ["A rare event can give a tiny score to a constant forecast. At 1% prevalence, a constant 1% forecast has average loss .0099 on a cohort with that prevalence. It gives all groups the same prediction."] }
+      ],
+      example: { setup: "One of four cases has an event. The reference is .25 for every case.", steps: ["Compute reference loss (.75² + 3 × .25²) ÷ 4 = .1875.", "Forecast .7 for the event and .1 for the rest. Loss (.3² + 3 × .1²) ÷ 4 = .03, giving skill 1 − .03 ÷ .1875 = .84."], result: "The model reduces squared probability error by 84% for these four cases." },
+      lab: { trace: "Trace brier's length and probability checks. The assertions verify both losses and the print formats skill as a percentage.", debug: "If you get .12 for the model, check whether you divided the total error by the number of cases.", challenge: "After the assertions, try brier([.1,.7,.1,.1]). Compare the resulting skill to zero.", extension: "Compute brier([.5]*4) and explain why a constant forecast's loss depends on the forecast and cohort." },
+      takeaway: "Brier compares probability errors, and a reference shows how much the model improves that error.",
+      check: "What does negative skill say about the model and reference on the same cases?",
+    },
+    {
+      goal: "Estimate the fraction still event-free when follow-up ends at different times.",
+      sections: [
+        { heading: "Record what is known at follow-up end", paragraphs: ["Use a common time origin such as cohort entry. A row with flag 1 records an event at its time. A row with flag 0 is right-censored, meaning observation ended while the person was event-free."] },
+        { heading: "Update the risk set at each event", paragraphs: ["The risk set is everyone still under observation and event-free just before that time. Kaplan–Meier multiplies the survival estimate by (people at risk minus events) ÷ people at risk. A censored case leaves future risk sets."] },
+        { heading: "Know the horizon and assumptions", paragraphs: ["A person last seen event-free on day 10 has unknown event status on day 30. The method needs suitable independent-censoring assumptions. A competing event that precludes the event of interest changes the incidence question."] }
+      ],
+      example: { setup: "Four people enter together. Events occur on days 2 and 5. Follow-up ends event-free for the others on days 3 and 6.", steps: ["At day 2 multiply by 3/4. Day 3 leaves two people under follow-up and gives no event step.", "At day 5 multiply by 1/2 to reach 3/8. Day 6 adds no step."], result: "The printed estimates are .75 on day 2 and .375 on day 5, which are conditional on the censoring assumptions." },
+      lab: { trace: "Follow n for people still at risk and d for events at that time. The assertion checks the final fraction exactly.", debug: "If day 3 lowers the estimate, check whether the zero flag was counted as an event.", challenge: "In a copy, replace the day-3 censored row with a second event on day 2. Inspect the risk sets and update the expected final fraction to 1/4.", extension: "For a day-4 binary prediction, identify whose day-4 status is unknown." },
+      takeaway: "Censoring supplies event-free time and changes later risk sets.",
+      check: "Why does the day-3 follow-up end affect the size of the day-5 drop?",
+    },
+    {
+      goal: "Fit a two-level risk table and compare its probability errors across two synthetic sites.",
+      sections: [
+        { heading: "Learn from the training labels", paragraphs: ["Each training label is 0 or 1 for an invented event over a common implied horizon. L and H are predefined predictor levels. Add one hypothetical event and one hypothetical non-event to each level before dividing events by total, keeping tiny groups away from zero and one."] },
+        { heading: "Freeze forecasts for independent examples", paragraphs: ["Each site supplies four labels corresponding to two L and two H cases. Apply Week 38's Calibration and Brier score lessons by comparing each mean forecast with the observed rate and each mean squared loss with a constant .50 forecast."] },
+        { heading: "Report what the tiny sites establish", paragraphs: ["There are four test labels per site and no censoring times or individual clinical measurements. The hypothetical counts shrink forecasts toward .5 and make this a demonstration of fit and evaluation."] }
+      ],
+      example: { setup: "Training has 0 events of 3 low cases and 3 events of 3 high cases.", steps: ["The added counts give (0 + 1) ÷ (3 + 2) = .2 for L and (3 + 1) ÷ (3 + 2) = .8 for H.", "Both test sites average .5 predicted. A has one event and B has three. Compute relative to their observed rates .25 and .75."], result: "Both Brier losses are .19 versus .25 for the reference, while the site calibration errors point in opposite directions." },
+      lab: { trace: "Follow the train-only model and zip of forecasts with labels. The assertions check fitted values, aggregate mean agreement and improvement over the reference at both sites.", debug: "If both sites report the same observed rate, check whether their labels were combined before calculating the means.", challenge: "After the assertions, compute loss([.3,.3,.7,.7], y) for each original test list, treating the new forecasts as a frozen comparison.", extension: "Calculate pairwise AUROC for the original versus comparison forecasts and explain why the ordering can stay the same as loss changes." },
+      takeaway: "Keep the test sample independent and report site rates alongside their denominators and losses.",
+      check: "Why does the pooled mean hide underprediction at one site and overprediction at the other?",
+    },
+  ],
+  [
+    {
+      goal: "Slide a small image filter and interpret the response to an edge.",
+      sections: [
+        { heading: "Turn a patch into one number", paragraphs: ["A convolutional neural network (CNN) applies the same small grid of weights at many positions. Multiply each weight by its matching pixel intensity and sum. Week 36's DICOM lesson explains how rows and columns describe a frame."] },
+        { heading: "Count the valid positions", paragraphs: ["Stride is the number of pixels moved between positions. Padding supplies extra border values. At stride one without padding, a two-pixel-wide filter fits two positions across a three-pixel image."] },
+        { heading: "Build spatial features", paragraphs: ["Early filters can respond to local changes, while later layers combine them over larger regions. The fixture's hand-written filter illustrates the operation and has no training loop."] }
+      ],
+      example: { setup: "The 3×3 image repeats [0,1,3] on each row. Both rows of the filter are [−1,1].", steps: ["Over columns 0 and 1, each row contributes 1−0 = 1. Across two rows that gives 2.", "Shift right and each row contributes 3−1 = 2. Across two rows that gives 4. The second vertical position gives the same two responses."], result: "The resulting feature map is [[2,4],[2,4]]. The larger numbers mark the larger horizontal change." },
+      lab: { trace: "Follow the output position and within-filter offsets in conv. The assertions check the feature map and zero response on a uniform patch.", debug: "If the map has three rows, check that each selected position leaves room for both filter rows.", challenge: "After the assertions, call conv([[3,1,0]]*3) and predict the response signs before comparing the output.", extension: "Try a 5×5 input, add a stride of two without padding in a copy, and count the fitting positions on each axis." },
+      takeaway: "A reusable filter records local patterns at each position where it fits.",
+      check: "Why does the edge filter return zero on a uniform patch?",
+    },
+    {
+      goal: "Measure where a pixel-labeling mask succeeds and fails.",
+      sections: [
+        { heading: "Compare positions one by one", paragraphs: ["Segmentation assigns a label to each pixel in an image. A mask here uses 1 for the object and 0 for background. A threshold provides a baseline by calling all intensities at least 5 foreground."] },
+        { heading: "Count types of disagreement", paragraphs: ["Use Week 37's Class imbalance vocabulary at pixel level. True positives are correctly included pixels, false positives are extra pixels, and false negatives are reference pixels missed by the rule."] },
+        { heading: "Check object-level behavior", paragraphs: ["A component is a connected foreground region. A model can detect one large region and miss most small regions while still scoring well per pixel. Decide which neighboring positions count as connected before counting objects."] }
+      ],
+      example: { setup: "The 3×3 image has a four-pixel object with intensities 7, 8, 3, and 9. One background pixel has intensity 6.", steps: ["Threshold at 5. The three bright object pixels are included and the dim one is missed.", "The background pixel of intensity 6 is included. Both masks have four positive pixels, but only three overlap."], result: "Equal mask areas conceal one false positive and one false negative." },
+      lab: { trace: "Follow the two zip operations matching row and column positions. The assertion checks the three counts and equal areas.", debug: "If the bright background counts as a true positive, check the order of prediction and reference in each pair.", challenge: "In a copy, lower the threshold to 3 and update the expected counts to (4,1,0). Remove the equal-area condition and explain why it fails.", extension: "Mark another isolated positive pixel in a larger fixture and define whether diagonal neighbors belong to one object." },
+      takeaway: "Segmentation evaluates location. The total number of pixels alone cannot show agreement.",
+      check: "How can two masks cover the same area with different pixels?",
+    },
+    {
+      goal: "Measure the overlap of two masks and explain the effect of aggregation.",
+      sections: [
+        { heading: "Count shared pixels", paragraphs: ["Use a common image grid before comparing mask positions. Dice is twice the count of the intersection divided by the sum of both mask sizes. It ranges from zero for disjoint nonempty masks to one for full agreement."] },
+        { heading: "State the empty-mask rule", paragraphs: ["The denominator is zero if both masks are empty. This program gives that case Dice 1 and gives one empty versus one nonempty mask Dice 0. State that convention when reporting averages."] },
+        { heading: "Choose how examples count", paragraphs: ["A mean of per-case Dice weights every case equally. Pooling intersections and denominators gives large masks more influence. These are different summaries, especially for small objects."] }
+      ],
+      example: { setup: "The reference contains pixels {1,2,3}, and predicted contains {2,3,4}.", steps: ["The intersection is {2,3}, so it contributes a numerator of 2 × 2 = 4.", "Add the mask sizes 3 + 3 and divide to get 4 ÷ 6 = 2/3."], result: "The score is symmetric and measures overlap without specifying which mask adds pixel 4." },
+      lab: { trace: "Follow set intersection a & b and the empty-denominator branch. The assertions check symmetry, overlap, and empty cases.", debug: "If identical nonempty masks return one-half, check for the factor of two.", challenge: "After the assertions, compare a missed one-pixel reference and two identical 100-pixel masks. Calculate the mean per-case Dice and pooled Dice.", extension: "Construct an equal-sized prediction that overlaps the reference in just one pixel and predict its Dice." },
+      takeaway: "Dice measures overlap, and the aggregation rule determines how small masks affect the summary.",
+      check: "Why does a missed tiny object have less effect on pooled Dice than on a per-case mean?",
+    },
+    {
+      goal: "Convert pixel movement into millimeters and rescale stored pixel values using synthetic metadata.",
+      sections: [
+        { heading: "Read the pixel spacing", paragraphs: ["Week 36's DICOM lesson introduced medical image headers. This fixture's PixelSpacing lists millimeters between adjacent rows and between adjacent columns, in that order. Multiply row and column offsets by their matching spacings."] },
+        { heading: "Convert stored intensities before interpreting them", paragraphs: ["RescaleSlope multiplies the stored number and RescaleIntercept adds an offset. Apply this transform to original values. Display clipping discards information used by the calculation."] },
+        { heading: "Keep physical geometry in view", paragraphs: ["Position and orientation tell how planes sit in space. For oblique planes, a separation along the plane normal can differ from a coordinate difference along a single axis."] }
+      ],
+      example: { setup: "Metadata gives .5 mm row spacing and .8 mm column spacing. Slope is 2 and intercept is −1000.", steps: ["Six rows move 3 mm and five columns move 4 mm. Combine the perpendicular distances to get √(9 + 16) = 5 mm.", "Apply 2 × stored − 1000 to values 0, 500, and 700 to get −1000, 0, and 400 on the fixture's output scale."], result: "Geometry and intensity are different calculations. The synthetic output scale has no declared physical intensity unit." },
+      lab: { trace: "Follow hypot for right-triangle distance and the rescaled list. The assertion checks both results separately.", debug: "If the distance is wrong, check the order of spacing and whether each offset is scaled before combining.", challenge: "After the assertions, use hypot(8*row, 0*col) and predict the distance.", extension: "Describe what position and orientation information you would need to compute spacing between two tilted planes." },
+      takeaway: "Header metadata lets you interpret stored grid positions and intensities.",
+      check: "Why would counting six rows and five columns as equal-sized steps give the wrong geometry here?",
+    },
+    {
+      goal: "Compute a toy Grad-CAM heatmap and describe what it says about a classifier's score.",
+      sections: [
+        { heading: "Find each channel's influence", paragraphs: ["A feature channel is one map produced inside a CNN. Grad-CAM uses gradients, which measure how small changes affect a selected class score. Average those gradients over the spatial cells to get one weight per channel."] },
+        { heading: "Combine channels and keep positive evidence", paragraphs: ["At each cell, multiply channel values by their weights and add. ReLU turns negative sums into zero. The result highlights where selected features contribute positive evidence for that class in this visualization."] },
+        { heading: "Read the map in context", paragraphs: ["Changing the class or image can change the explanation. A coarse activation map is not a pixel-level label. Week 39's Segmentation lesson uses separate reference masks for that task."] }
+      ],
+      example: { setup: "Two channels have maps [0,3] and [2,2]. The score uses their means with weights 2 and −1.", steps: ["Changing one cell changes its channel mean by half as much, so the cell gradients are 1 and −.5.", "The signed sums are 0−1 = −1 and 3−1 = 2. ReLU gives [0,2]."], result: "Only the second cell contributes positive evidence on this toy class map." },
+      lab: { trace: "Follow alpha, signed, and heat. The assertions check both before and after removing negative values.", debug: "If the map is [0,4], check whether you divided each class weight by the number of cells.", challenge: "In a copy, reverse both weight signs and update the expected signed values and heat. Explain why the highlight moves.", extension: "Zero the first channel's highlighted cell and compute the original class score before and after using the channel means." },
+      takeaway: "Grad-CAM localizes positive evidence for a chosen score in a model's feature space.",
+      check: "What happens to the heatmap if both weighted cell sums are negative?",
+    },
+    {
+      goal: "Train a two-feature image baseline and use the held-out mistakes to identify its shortcut.",
+      sections: [
+        { heading: "Represent each image with two averages", paragraphs: ["The default data are already synthetic (left mean, right mean) feature pairs with binary labels. Values are arbitrary intensity units. When a compatible local archive is provided, the loader expects grayscale unsigned-byte images and one binary label per image. It computes the two means from the pixels."] },
+        { heading: "Fit on training data and inspect test errors", paragraphs: ["Use Week 37's Patient-level split principle to keep partitions separate. Compute each class's average pair from training and assign a test pair to the nearer center by squared distance. This simple image baseline uses coarse spatial information, as compared with Week 39's local CNN filter."] },
+        { heading: "Interpret the optional archive run", paragraphs: ["The no-file run measures a constructed left-versus-right shortcut. A local PneumoniaMNIST archive exercises the loader and evaluation with independent train and test arrays from that archive. Check its documented preprocessing and grouping before generalizing any result."] }
+      ],
+      example: { setup: "Training class 0 has (2,0) and (4,0). Class 1 has (0,2) and (0,4).", steps: ["Averaging yields centers (3,0) and (0,3). The first two test cases coincide with their own centers.", "The third pair (0,2) is closer to class 1, but its label is 0. Its original test index is 2."], result: "The baseline makes one mistake in three because the last label disagrees with the pattern it learned." },
+      lab: { trace: "Follow centres, predict, and errors. The two-feature check always runs and the exact error-index assertion runs with no archive argument.", debug: "If an archive fails before prediction, inspect the expected NPY keys, unsigned-byte layout, shape, and even image width.", challenge: "In a no-file copy, replace the third test feature pair with (2,0), change the expected error indices to [], and rerun.", extension: "For the optional archive run, pass the path to a local 28×28 PneumoniaMNIST NPZ as the first argument to the saved Python script. Count predicted/actual pairs and inspect mistakes by test index without mixing the archive splits." },
+      takeaway: "An error analysis can expose what the chosen features taught an image classifier to rely on.",
+      check: "Why does the third original case fail even though its left and right values look familiar?",
+    },
+  ],
+  [
+    {
+      goal: "Turn image patches into a token count and predict the size of a full attention matrix.",
+      sections: [
+        { heading: "Split the image into patches", paragraphs: ["A vision transformer divides an image into square tiles and flattens each into an ordered list of pixel values. Each patch becomes one token or model input position. Week 39's CNN lesson also uses local windows, which there serve as filter positions."] },
+        { heading: "Connect tokens through attention", paragraphs: ["Full attention compares every query token with every key token. With N tokens there are N × N pairwise scores per attention head. Patch positions often need explicit representation so that rearranged patches can be distinguished."] },
+        { heading: "Account for additional tokens", paragraphs: ["A classification token is an extra position that can gather information from patches. If included, it changes the count to (N+1)². The fixture only constructs patch inputs."] }
+      ],
+      example: { setup: "Use a 32×32 grayscale grid. Compare 8×8 and 4×4 patches with no overlap.", steps: ["8×8 gives 4 patches along each axis, or 16 tokens. Each token has 64 pixel values and each head has 256 scores.", "4×4 gives 8 patches along each axis, or 64 tokens. Each head now has 4,096 scores."], result: "Halving the patch width quadruples the token count and multiplies pair comparisons by 16." },
+      lab: { trace: "Follow the row and column start positions and the flattened patch. The assertions check counts and the second large patch's first value.", debug: "If the second patch starts at row 8, check the nesting order of the patch-start loops.", challenge: "After the assertions, run patches(16) and predict its number of tokens, input values per token, and pairwise scores.", extension: "Record each patch's top-left coordinates and describe which pixels might move across a boundary after a one-pixel shift." },
+      takeaway: "Patch size determines how much spatial detail each token holds and how many comparisons attention makes.",
+      check: "What does a classification token add to the 16-token pair count?",
+    },
+    {
+      goal: "Combine image and text forecasts while handling a missing report explicitly.",
+      sections: [
+        { heading: "Choose where to combine information", paragraphs: ["A modality is an input type, such as an image or report. Early fusion combines features before prediction, while late fusion combines predictions already made by each branch. This lab averages available predictions."] },
+        { heading: "Preserve the meaning of missing", paragraphs: ["As in Week 36's ETL lesson, None means unavailable and zero is a valid value. When a branch is missing, renormalize weights over the remaining branches. If both are missing the fixture returns None."] },
+        { heading: "Check timing and calibration", paragraphs: ["A later report can disclose information unavailable at intended prediction time. Compare performance by availability before trusting calibration, the agreement between predicted risk and observed rates from Week 38."] }
+      ],
+      example: { setup: "An image branch predicts .7 and a text branch .3 for the same event horizon.", steps: ["With both available, average (.7 + .3) ÷ 2 = .5.", "With only image available, divide .7 by one. Using an invented text value of zero would give .35."], result: "The fallback leaves the single available forecast at .7. The fixture does not test how accurate either forecast is." },
+      lab: { trace: "Follow the None filter and the 0-to-1 assertion. The outer assertion covers both available, one missing, and both missing.", debug: "If .7 and None produce .35, check whether the divisor still counts both branches.", challenge: "After the assertions, compare fuse(.7,0) and fuse(.7,None), explaining why a real zero stays in the average.", extension: "Design an evaluation table with separate rows for text present, missing, and delayed beyond prediction time." },
+      takeaway: "Fusion needs an explicit availability rule before its predictions can be evaluated.",
+      check: "Why does a missing report behave differently from a report that gives a forecast of zero?",
+    },
+    {
+      goal: "Evaluate a frozen model at another site using probability error and recall at a fixed cutoff.",
+      sections: [
+        { heading: "Carry the fitted system to independent data", paragraphs: ["External validation evaluates the same frozen model and preprocessing in a genuinely independent setting. A random split at the development site tests held-out people there, as in Week 37's Patient-level split lesson."] },
+        { heading: "Compare the same predictions with local outcomes", paragraphs: ["Calibration-in-the-large here is observed event fraction minus mean predicted probability. A positive value means underprediction overall. Recall counts the fraction of true events captured at the prespecified threshold."] },
+        { heading: "Look inside the aggregate", paragraphs: ["Group forecasts into bins to see whether errors cancel. Report sample sizes and relevant context such as case mix and feature availability, because the value of a fixed threshold can change between populations."] }
+      ],
+      example: { setup: "Each site has four forecasts of .25 and four of .75. A has one low-bin and three high-bin events, while B has two and four.", steps: ["A's observed event fraction matches mean forecast .5. B's observed fraction is .75 and exceeds .5 by .25.", "A .5 cutoff captures A's three high-bin events and B's four. Divide by four and six total events respectively."], result: "The same scores give recall .75 at A and about .67 at B. Site B also shows underprediction." },
+      lab: { trace: "Follow the paired labels and risks in summary. The assertion verifies the signed mean gap and recall at each site.", debug: "If B recall is 4/8, check that its denominator counts events only.", challenge: "After the assertions, call summary([1,1,1,1,0,0,0,0]). Compare the mean gap with the recall and ordering.", extension: "For the new site, report the two observed bin fractions and use Week 38's AUROC pair comparison to reason about ranking." },
+      takeaway: "External validation asks how a fixed system behaves under a different population and workflow.",
+      check: "How can a site show zero average calibration error while its high-risk group contains no events?",
+    },
+    {
+      goal: "Distinguish a shift in population mix from a change in the event rates within groups.",
+      sections: [
+        { heading: "Separate mix from conditional rates", paragraphs: ["Dataset shift means the data distribution changes between settings. A model can meet the same calibration target within each risk group while the overall event fraction changes because group proportions changed."] },
+        { heading: "Average the group rates with the current weights", paragraphs: ["For two strata, multiply low-group risk by low share and high-group risk by the remaining share. Use the frozen predicted risks to calculate the corresponding expected mean prediction."] },
+        { heading: "Check changes that mix alone cannot explain", paragraphs: ["If the event rate changes within a stratum, a model using the old conditional rates may become miscalibrated. Use Week 38's Calibration lesson to compare observed and predicted fractions with the group denominators."] }
+      ],
+      example: { setup: "A model predicts .2 for low and .8 for high. Low share is .75 at A and .25 at B.", steps: ["Stable within-group rates yield .75 × .2 + .25 × .8 = .35 at A and .25 × .2 + .75 × .8 = .65 at B.", "At the same .25 low share, substitute conditional rates .4 and .9. The new event fraction is .775, giving a gap of .125 from .65."], result: "Mix alone accounts for the first change. The third scenario has an additional within-group calibration gap." },
+      lab: { trace: "Trace the two terms in average. The assertion checks both stable-rate averages and the third gap.", debug: "If the same group dominates at both sites, verify the high share is 1 minus low share.", challenge: "After the assertions, compare average(.5,fixed) and average(.5,(.4,.9)). Decompose the change from .35 into the new mix and new risks.", extension: "Compare the within-group gaps of the new risks to the average gap when low share is near one." },
+      takeaway: "Different populations can have different prevalence even when conditional predictions remain calibrated.",
+      check: "Which numbers must change for a higher prevalence to signal an error in this frozen model?",
+    },
+    {
+      goal: "Explain pooled sensitivity, subgroup rates, and the uncertainty attached to a small group.",
+      sections: [
+        { heading: "Use an event denominator within each group", paragraphs: ["Sensitivity is detected events divided by all events. A group with zero events has no sensitivity estimate. Pooling adds all numerators and denominators, giving groups with more events more influence."] },
+        { heading: "Show how much evidence a rate has", paragraphs: ["A Wilson interval gives approximate uncertainty for a proportion from independent observations. With only five events, changing one detection moves the rate by 20 percentage points. Repeated observations from the same person require care with the independence assumption."] },
+        { heading: "Choose comparisons for their purpose", paragraphs: ["Recall describes missed events, while calibration describes accuracy of probabilities. As in External validation, preserve each denominator and distinguish an observed group gap from reliable evidence of its size."] }
+      ],
+      example: { setup: "A detects 45 of 50 events. B detects 2 of 5.", steps: ["Report group sensitivities 90% and 40%. Pool the counts to get 47 ÷ 55 ≈ 85%.", "The approximate Wilson interval for B is 12–77%, wider than A's."], result: "The pooled number sits closer to A because A contributes most events. B's estimate has much more sampling uncertainty." },
+      lab: { trace: "Follow wilson's zero-count branch and interval endpoints. The assertions check undefined zero-event sensitivity and the relative widths.", debug: "If the pooled rate is 65%, check that you added the detections and event counts separately before dividing.", challenge: "After the assertions, compare wilson(2,5) with wilson(20,50). Explain why the equal point estimates have different intervals.", extension: "Invent total counts for both groups and report event prevalence alongside sensitivity to distinguish their denominators." },
+      takeaway: "An informative subgroup report gives rates, denominators, and uncertainty together.",
+      check: "Why can the pooled sensitivity look good while a small group misses most of its events?",
+    },
+    {
+      goal: "Compare frozen image-only and image-text predictions on two independent synthetic sites.",
+      sections: [
+        { heading: "Tune a fusion rule before testing", paragraphs: ["Each tuple contains a unitless image forecast, a unitless text forecast or None, and a binary event label on a shared implied horizon. Use the validation rows to pick the image weight from five candidates by squared error. The text weight is the remainder."] },
+        { heading: "Carry the rule unchanged into each site", paragraphs: ["Apply Multimodal fusion for missing text and Week 38's Brier score to compare probability errors. Site A simulates helpful aligned text. Site B includes text that points opposite to two labels and one absent report."] },
+        { heading: "Read the report with its denominators", paragraphs: ["Image-only and fusion score all site rows. Text-only can use just the rows with reports and therefore has a different denominator at B. This fixture supplies precomputed scores, not images or text files."] }
+      ],
+      example: { setup: "The validation rows select an image weight of .25. Test A has two cases and B three.", steps: ["At A the first fused forecast is .25 × .4 + .75 × .9 = .775 and the second .225. Each squared error is about .051.", "At B the two complete fused forecasts are .35 and .65, each giving .4225 error. The missing-report case uses .8, giving .04. The mean is .295."], result: "Fusion improves loss at A and worsens it at B. The last printed pair at B measures text on only two rows." },
+      lab: { trace: "Follow weight, prediction, and loss. The assertions check improvement at A, worsening at B, and the image fallback.", debug: "If B's missing text lowers the fallback forecast, inspect whether the averaging ran before checking for None.", challenge: "After the assertions, swap B's two available text scores while keeping image forecasts and labels fixed. Recompute loss with the frozen weight.", extension: "Compare .25-weighted predictions and image-only predictions on the same two complete B cases before and after the swap." },
+      takeaway: "The same fusion rule can help one site and hurt another. Site denominators and report availability matter.",
+      check: "Why is the B text-only loss based on a different number of cases from the B fusion loss?",
+    },
+  ],
+  [
+    {
+      goal: "Evaluate whether a text recognizer finds the exact boundaries of invented clinical mentions.",
+      sections: [
+        { heading: "Identify spans and types", paragraphs: ["Named entity recognition marks where an entity is mentioned and what kind it is. Python span offsets start at zero and end just after the match. A gold reference is the annotated set used for comparison."] },
+        { heading: "Score exact matches", paragraphs: ["A predicted span and type must match the reference tuple. F1 combines precision and recall as 2 × exact matches divided by the total count of predictions and reference mentions."] },
+        { heading: "Separate mention from clinical status", paragraphs: ["A sentence can mention a symptom while denying it. Week 35's SNOMED CT lesson introduced keeping assertion and subject context alongside a concept."] }
+      ],
+      example: { setup: "The invented note is “Dry cough. No fever.” The reference spans are Dry cough and fever.", steps: ["Matching cough finds offsets 4–9, while the reference phrase starts at 0. The fever match at 14–19 is exact.", "One matching entity among two predictions and two references gives F1 = 2 ÷ 4 = .5."], result: "Matching the full Dry cough phrase raises F1 to one. Denied fever still counts as a mention." },
+      lab: { trace: "Follow m.span and the intersection with gold. The assertions compare the short and full phrase patterns.", debug: "If cough counts as exact, compare starting offsets and confirm set members include type and both boundaries.", challenge: "After the assertions, call f1(recognize(\"dry cough\")). Predict the effect of leaving fever unmatched.", extension: "Compare exact scoring with a rule that counts overlapping spans, and explain how the original cough result changes." },
+      takeaway: "Entity recognition measures where the phrase appears and which type it has.",
+      check: "Why does the denied fever phrase count toward recognition recall?",
+    },
+    {
+      goal: "Label finding mentions by assertion and experiencer within individual clauses.",
+      sections: [
+        { heading: "Locate the scope of each cue", paragraphs: ["A cue is a word or phrase signaling status, such as “no” for absent or “possible” for uncertain. Scope is the part of the sentence that cue governs. This fixture uses boundaries at “but”, periods, or semicolons."] },
+        { heading: "Identify whose finding it is", paragraphs: ["The experiencer can be the patient or someone else. The program treats “family history” in a clause as a family cue independently of its status."] },
+        { heading: "Check where simple patterns fail", paragraphs: ["“Fever was denied” expresses backward negation, and “cannot exclude” signals uncertainty. The supplied rules do not recognize those forms. Test new cue words and whether each cue governs the intended phrase."] }
+      ],
+      example: { setup: "Try “No fever or cough, but possible rash.”", steps: ["Split at “but”. “No” makes the fever and cough mentions absent.", "In the second clause, “possible” makes rash uncertain. All three are attributed to the patient."], result: "The output retains three mentions with separate status labels instead of giving the entire sentence one status." },
+      lab: { trace: "Follow re.split and the status and person branches. The assertions check the contrast clause and a separate family-history example.", debug: "If rash becomes absent, trace the split and check where status is reset.", challenge: "After the assertions, inspect list(label(\"Fever was denied. Family history of rash\")). Identify the backward cue the toy rule misses.", extension: "Add a backward cue in a copy and test it against a phrase where “denied” refers to something other than the finding." },
+      takeaway: "Clinical meaning depends on the phrase's scope, assertion, and experiencer.",
+      check: "Why should “family history of rash” stay separate from a current patient rash?",
+    },
+    {
+      goal: "Use clinical text vectors for similarity and identify a polarity distractor.",
+      sections: [
+        { heading: "Compare vector direction", paragraphs: ["An embedding is a vector representing information about text. Revisit Week 1's Vectors lesson for ordered coordinates. Cosine similarity compares directions after dividing by vector lengths. With query (1,0), only the candidate's first coordinate contributes to the dot product."] },
+        { heading: "Read similarity as a retrieval signal", paragraphs: ["Close vectors can encode topical similarity even when one phrase denies a finding. Pair ranking with assertion metadata when the question distinguishes affirmed and absent mentions."] },
+        { heading: "Choose suitable evaluation examples", paragraphs: ["Check synonym retrieval and distractors involving negation or experiencer separately. A high average similarity by itself cannot show whether a system answers the intended question."] }
+      ],
+      example: { setup: "Synthetic vectors are pyrexia (4,3), billing (0,1), and no fever (9,1).", steps: ["Pyrexia has length 5 and similarity 4/5 = .8. Billing has first coordinate zero and similarity zero.", "No fever scores 9 ÷ √82 ≈ .994 and ranks first."], result: "The denial is the closest vector in this fixture, illustrating how similarity can surface the wrong assertion." },
+      lab: { trace: "Follow hypot for vector length and the descending sort. The assertions check the synonym score and highest-ranked denial.", debug: "If scoring a zero vector, handle the missing direction. The function raises a ValueError for it.", challenge: "After the assertions, rank only keys other than \"no fever\". Explain which vector now ranks first and why this manual exclusion is limited.", extension: "Add a fictional uncertain mention with vector (8,1) and compare recall at two for affirmed synonyms before and after assertion filtering." },
+      takeaway: "A retrieval score needs the clinical context required by the query.",
+      check: "Why can an affirmed synonym rank below an explicit denial?",
+    },
+    {
+      goal: "Use section context to link one ambiguous mention to a fictional concept code.",
+      sections: [
+        { heading: "Generate candidates before selecting", paragraphs: ["Entity linking maps a span to a vocabulary concept. A local alias can have several meanings. Week 35's Concept mapping lesson distinguishes candidate coverage from an automatic exact choice."] },
+        { heading: "Use context to resolve ties", paragraphs: ["The fixture awards one point for an alias match and two more for a matching section. When the best scores tie, send the mention to review. Unknown aliases return unmapped."] },
+        { heading: "Keep vocabulary decisions reproducible", paragraphs: ["A vocabulary update can change what candidates exist. Keep the version used and report reviewed versus automatically chosen cases separately."] }
+      ],
+      example: { setup: "The fictional alias PT maps to L1 in a lab section and R2 in rehabilitation.", steps: ["For lab, L1 gets 3 and R2 gets 1. For rehab the scores reverse.", "With section other both receive 1, so review is returned."], result: "Section supplies the decision in the first two cases while the unknown context stays explicit." },
+      lab: { trace: "Follow the candidate list and equal-top-score test. The assertions check a section match, tie, and unknown alias.", debug: "If other chooses a code, check whether the sort order is silently deciding between tied candidates.", challenge: "After the assertions, append (\"pt\",\"lab\",\"L3\") to terms. Predict link(\"PT\",\"lab\") and link(\"PT\",\"rehab\").", extension: "Log a fictional vocabulary version and count the changes in auto-link and review rates on the same three section examples." },
+      takeaway: "A link depends on candidate meaning and supporting context.",
+      check: "Why can the same text produce a unique link in one section and a review in another?",
+    },
+    {
+      goal: "Measure identifier masking and check that an important phrase survives.",
+      sections: [
+        { heading: "Define the annotated identifiers", paragraphs: ["De-identification removes or transforms identifying material. The toy note lists a fictional name, ID, and date as its gold identifiers. The exercise checks how many of these strings disappear."] },
+        { heading: "Mask matched spans without shifting earlier offsets", paragraphs: ["Apply replacements from the end of the text toward the start. Inserting replacement text at a later position leaves earlier coordinates intact. The first regex matches the toy ID syntax and calendar-shaped dates."] },
+        { heading: "Measure what remains useful", paragraphs: ["Removing too much can erase context such as “no cough”. Rare locations and identifiers phrased differently can escape narrow patterns. Like Week 36's DICOM metadata filtering example, this small fixture verifies only the stated cases."] }
+      ],
+      example: { setup: "The note reads “Ada Demo, ID-412, 2031-06-02: no cough.”", steps: ["Mask the ID and date. Two of three gold strings disappear.", "Add the literal name pattern. All three gold strings disappear and “no cough” remains."], result: "The printed text demonstrates masking for this note, with its clinical phrase preserved." },
+      lab: { trace: "Follow reversed matches and the checks for each gold string and phrase. The first assertion expects two removals and the second all three.", debug: "If a match cuts into a neighboring phrase, inspect replacement order and the original span boundaries.", challenge: "After the assertions, set note to \"Ada Demo at Demo Point: no cough\". Apply the same expanded pattern and identify the overlooked fictional location.", extension: "Add a fictional location pattern and test both removal and retention of the original cue phrase." },
+      takeaway: "Evaluate identifier recall and whether important content survives on suitable fixtures.",
+      check: "Why does masking the name, ID, and date say little about missed identifiers in other notes?",
+    },
+    {
+      goal: "Extract fictional finding codes and count only mentions with affirmed status.",
+      sections: [
+        { heading: "Clean the prefix and parse each clause", paragraphs: ["The toy notes use a leading ID-then-digits, followed by single-mention clauses separated by semicolons. Apply De-identification to the header pattern and Named entity recognition's mention idea to the last word of each clause."] },
+        { heading: "Use the cue and concept together", paragraphs: ["Apply Negation detection to the prefix words and Entity linking to the final word. The invented code F1 represents either fever or pyrexia. C2 represents cough. The extractor uses a four-way status including review."] },
+        { heading: "Recognize its narrow input grammar", paragraphs: ["There are no offsets, dates, experiencer fields, or measurement units. The simple grammar can handle one known word per clause. Multiword entities or cues outside the dictionary require a broader policy."] }
+      ],
+      example: { setup: "The note is “ID-17: no fever; possible pyrexia; cough.”", steps: ["Strip the leading ID. Match fever and pyrexia to F1 and give their clauses absent and uncertain statuses respectively.", "Match cough to C2 and use affirmed because no cue precedes it."], result: "The three extracted pairs contain one affirmed finding, despite two other mentions." },
+      lab: { trace: "Follow the header regex, last-word lookup, and joined cue. The assertions check the affirmed code and review status for “cannot exclude fever.”", debug: "If possible pyrexia is affirmed, inspect all cue words before the last token.", challenge: "After the assertions, try list(extract(\"ID-23: fever; no cough; possible pyrexia\")). Explain how the affirmed code changes.", extension: "Propose a reference tuple with start and end offsets and show why a stripped prefix matters to the coordinates." },
+      takeaway: "An extracted concept and the status of its mention answer separate questions.",
+      check: "Why does counting every F1 output as a present symptom overstate the findings?",
+    },
+  ],
+  [
+    {
+      goal: "Filter synthetic abstracts by the kind of question and the evidence needed to answer it.",
+      sections: [
+        { heading: "Match the design to the question", paragraphs: ["Diagnostic accuracy asks how a test compares with a reference for true status. Treatment effect asks whether an intervention changes outcomes. Evidence design should fit the question before records are ranked."] },
+        { heading: "Check population and methods", paragraphs: ["Use direct evidence from the intended population and the required method. A reference standard is how a study decides the comparison status. A popular source may address a different question."] },
+        { heading: "Review the strength of eligible studies", paragraphs: ["After filtering, consider bias, uncertainty, and applicability. An eligible study can still have weak evidence or a population that differs from the intended setting."] }
+      ],
+      example: { setup: "Five toy abstracts include accuracy, treatment effect, and prognosis records. The task asks for adult diagnostic accuracy with a reference.", steps: ["A is an intervention abstract and E is prognosis. Remove them before ranking.", "Among the remaining accuracy studies, C covers children and D lacks the reference. Retain B."], result: "The eligible fraction is one in five. Citation count would have ranked A first." },
+      lab: { trace: "Read the question, population, and reference predicates in hits. The assertion checks B and contrasts the top citation count.", debug: "If D appears, inspect whether the Boolean reference field stayed in the filter.", challenge: "After the assertions, add (\"F\",\"accuracy\",\"adult\",True,10) and recompute hits and the eligible fraction.", extension: "Describe a possible source of bias that would make you prefer B or F after seeing their detailed methods." },
+      takeaway: "A source first needs to answer the question for the intended population.",
+      check: "Why does the most cited study fail the fixture's eligibility check?",
+    },
+    {
+      goal: "Select a fictional policy edition by site, date, and uniqueness.",
+      sections: [
+        { heading: "Use the date the question asks about", paragraphs: ["An effective interval defines when an edition applies. The fixture includes the start date and excludes the end date, so successive editions can share a boundary without creating overlap."] },
+        { heading: "Require the correct site and unique match", paragraphs: ["Filter by both site and date. Return one version only when exactly one edition applies. Use review when there is a gap or more than one match. Week 36's Provenance lesson describes why retaining the version matters."] },
+        { heading: "Distinguish several clocks", paragraphs: ["Publication, ingestion, application, and withdrawal can occur on different days. A historical reconstruction may ask what the system knew then or which policy is now known to have applied then."] }
+      ],
+      example: { setup: "Site A's edition 1 ends July 1, 2030, and edition 2 begins that day.", steps: ["June 30 is still in edition 1's interval. July 1 is excluded from it and included in edition 2.", "Add edition 3 covering June through August. July 1 now finds two matches."], result: "The overlap produces a review result because there are two eligible editions." },
+      lab: { trace: "Follow a <= d < b and the length check. The assertions verify both boundary dates and the overlap.", debug: "If July 1 matches edition 1, check the strict inequality at its end date.", challenge: "After the assertions, call select(\"B\",\"2030-07-01\") and select(\"A\",\"2031-01-01\"). Explain each gap.", extension: "Sketch separate fields for effective and ingestion dates, then name the date each historical question needs." },
+      takeaway: "Version and effective interval make a cited policy decision reproducible.",
+      check: "Why does the shared July 1 boundary match one edition before the additional edition arrives?",
+    },
+    {
+      goal: "Classify whether a toy policy supports, contradicts, or cannot resolve a claim.",
+      sections: [
+        { heading: "Compare meaning within the stated scope", paragraphs: ["Citation verification asks whether the actual source supports a proposition. The lab uses a Boolean toy policy for each unit. A real excerpt can also have exceptions, conditions, and version limits."] },
+        { heading: "Keep unknowns separate", paragraphs: ["Evidence can support a proposition, explicitly contradict it, or be insufficient. The fixture returns insufficient when a unit is outside the source's scope."] },
+        { heading: "Check each proposition", paragraphs: ["An answer may join several claims under one citation. Test each claim and preserve qualifiers, as Week 41's Negation detection lesson preserves assertion for individual mentions."] }
+      ],
+      example: { setup: "An invented policy says A accepts a digital form and B does not. Ten claims include records about these two and three other units.", steps: ["Match A accepting and B declining twice each to get four supported claims.", "Three claims deny A accepts and are contradicted. For C, D, and E the source has no rule."], result: "The counts are four support, three contradiction, and three insufficient. Missing evidence has its own category." },
+      lab: { trace: "Follow the unit membership test before comparing Boolean values. The assertion checks all three totals.", debug: "If unknown units count as contradicted, inspect whether a default False erased the unknown case.", challenge: "After the assertions, set source[\"C\"] = False and recompute the Counter. Explain which claim changed and which category replaced it.", extension: "Write a two-part claim with a date qualifier and name the evidence needed to verify each part." },
+      takeaway: "A citation must establish the specific proposition and its scope.",
+      check: "Why would treating the unknown C policy as a denial miscount the results?",
+    },
+    {
+      goal: "Choose a score cutoff and report its coverage and error rate among answered cases.",
+      sections: [
+        { heading: "Separate answering from correctness", paragraphs: ["Abstention means deferring when the evidence is insufficient. Coverage divides answered cases by all requests. Selective risk divides wrong answered cases by answered cases."] },
+        { heading: "Read the threshold as a tradeoff", paragraphs: ["A stricter threshold can reduce coverage while changing the composition of answered cases. If none are answered, the conditional error rate is undefined. Score order needs verification because confident errors can remain."] },
+        { heading: "Test the trigger for deferral", paragraphs: ["A threshold is one signal. Compare it with direct checks of citation support, scope, and applicability from this week's Citation verification and Guideline versioning lessons."] }
+      ],
+      example: { setup: "Scores are .95, .82, .77, and .41. Only the first two answers are correct.", steps: ["At threshold .75, answer three of four requests with one error among three answers.", "At .80, answer two of four with zero observed errors. At 1, answer none."], result: "The smaller answered group gives .50 coverage and zero observed risk at .80 on this fixture." },
+      lab: { trace: "Follow len(answers) in both denominators. The assertions test two threshold points and the no-answer convention.", debug: "If threshold 1 looks perfectly accurate, check where the function returns None for unavailable risk.", challenge: "After the assertions, append (.97,False) and compare evaluate(.75) with evaluate(.8). Explain why an error remains.", extension: "Propose a verification flag for every answered row and report how requiring it changes coverage." },
+      takeaway: "Report how often the system answers together with how often its answers are wrong.",
+      check: "Why is zero coverage insufficient evidence of safe answers?",
+    },
+    {
+      goal: "Use typed graph relationships to count co-mentions in reports.",
+      sections: [
+        { heading: "Read what each edge means", paragraphs: ["A knowledge graph has nodes such as findings and reports and typed links between them. The edge tuple stores a finding, the relation, a report ID, and its page. The same two types of node can be linked for different reasons."] },
+        { heading: "Filter by relation before intersecting sets", paragraphs: ["Use only mentioned links for a positive co-mention count. Build a set of distinct reports for each finding and intersect the two sets. Sets avoid counting one report multiple times."] },
+        { heading: "Bring the supporting records back", paragraphs: ["Record page references and any applicable document status. Shared reports show that terms appear in the same source, while establishing a relationship between the findings requires evidence from the text."] }
+      ],
+      example: { setup: "F1 is mentioned in R1 and R2. F2 is mentioned in R1. F3 is explicitly excluded in R1.", steps: ["The mention sets for F1 and F2 intersect at R1 only.", "Divide one shared report by F1's two reports to get .5. F3's exclusion does not qualify as a mention edge."], result: "The fraction describes how often reports mentioning F1 also mention F2 in this fixture." },
+      lab: { trace: "Follow reports' predicate comparison and set intersection. The assertions check the shared set and absence of positive F3 mentions.", debug: "If F3 appears, check the mentioned predicate instead of counting every edge connected to the report.", challenge: "After the assertions, append (\"F2\",\"mentioned\",\"R2\",\"p2\") and recompute both. Predict the new fraction.", extension: "For each shared report, return the two corresponding page references and describe why they may differ." },
+      takeaway: "Typed relationships and supporting references make a graph count interpretable.",
+      check: "Why can F3 share a neighboring report without being counted as a positive co-mention?",
+    },
+    {
+      goal: "Return a verbatim quotation only when the synthetic retrieval rule identifies one applicable source.",
+      sections: [
+        { heading: "Identify the request and applicable record", paragraphs: ["Each query uses an invented intent string and a calendar year. Document IDs point to short fictional policy passages. The edge table links intent and year to a document, applying this week's Guideline versioning and Knowledge graph ideas in miniature."] },
+        { heading: "Check uniqueness, availability, and quotation", paragraphs: ["The program quotes the stored passage only if exactly one matching edge names a document with content. Otherwise it says Review required. Citation verification motivates retaining the ID and exact text, which lets a reader verify the quotation directly."] },
+        { heading: "Interpret limited coverage", paragraphs: ["There are no sites, date intervals, or evidence rank scores. With these synthetic rules, forms in 2030 is answerable, transport is unsupported, and two candidate forms records force abstention even if two sources might agree in a broader system."] }
+      ],
+      example: { setup: "The documents A1 and A2 describe paper mail in 2029 and portal upload in 2030 respectively.", steps: ["Query forms for 2030. A2 is the only matching ID, so return its exact text and reference.", "Query transport for 2030 to get review. Add a second 2030 forms edge and run forms again to see review from ambiguity."], result: "One of the first two queries has an applicable answer. The printed value was captured before the ambiguity was introduced." },
+      lab: { trace: "Follow hits and the document-content check. The assertions cover the exact stored passage, unsupported request, and ambiguity.", debug: "If printed output still shows A2 after the edge append, inspect which variable was saved before the append.", challenge: "After the assertions, call answer(\"forms\",2029) and answer(\"forms\",2031). Explain the exact-year match and gap.", extension: "Build a tiny table with one duplicate source and one empty source and label the distinct reasons for review." },
+      takeaway: "Describe what supports the quoted answer and why each deferred query was outside the toy rule.",
+      check: "Why does the stored result still print a quotation after a new query would return review?",
+    },
+  ],
+  [
+    {
+      goal: "Calculate word error rate and explain why the same score can hide different consequences.",
+      sections: [
+        { heading: "Compare with a checked transcript", paragraphs: ["Speech-to-text produces words from audio. The reference is a checked transcript, and the hypothesis is the system's transcript. Word error rate divides the minimum number of insertions, deletions, and substitutions by the reference word count."] },
+        { heading: "Find the fewest edits", paragraphs: ["The lab builds one row of edit costs at a time. Each cell compares prefixes of the reference and hypothesis using the cheapest final edit. An unchanged word adds zero to the substitution option."] },
+        { heading: "Review important errors individually", paragraphs: ["Week 41's Negation detection lesson shows why removing “no” changes the meaning. A filler insertion can cost the same single edit. Review clinically meaningful words and timestamps independently of the aggregate."] }
+      ],
+      example: { setup: "The reference is “I have no cough,” four words.", steps: ["“I have cough” needs one deletion to derive it from the reference, giving 1 ÷ 4.", "“I have no cough today” has one insertion and the same score."], result: "Both score .25. Only the first changes whether the cough is denied." },
+      lab: { trace: "Trace row and new and the final division. The assertions cover an exact match, deletion, and insertion.", debug: "If the inserted-word version scores .20, check that the denominator is the reference length.", challenge: "After the assertions, compare wer(r,\"I had cough\") with the one-deletion example. Locate both edits.", extension: "Write a fictional utterance containing a unit and a number. Compare a unit substitution with an innocuous insertion." },
+      takeaway: "Word error rate counts edits. Meaningful changes still require individual review.",
+      check: "Why do removing “no” and adding “today” yield the same score?",
+    },
+    {
+      goal: "Map anonymous speaker labels to reference speakers and count confused time.",
+      sections: [
+        { heading: "Separate who spoke from what was said", paragraphs: ["Diarization marks when different voices speak. A system can use any labels, such as X and Y, for speakers. Evaluate whether speaker assignments agree after mapping names."] },
+        { heading: "Score time after label matching", paragraphs: ["This lab divides time into equal one-second bins and tries both one-to-one mappings. Count mismatched bins under the better mapping and divide by all five bins."] },
+        { heading: "Handle more realistic recordings explicitly", paragraphs: ["Silence, missed speech, overlap, and uncertainty around turn boundaries require additional conventions. Renaming speakers cannot repair attribution when the underlying turn boundary is wrong."] }
+      ],
+      example: { setup: "The five reference bins are AAABB and the prediction is XXYYY.", steps: ["Mapping X→A and Y→B gives AABBB, wrong in the third bin only.", "The reverse mapping gives BBAAA, wrong in four bins. Use the smaller error, 1 ÷ 5."], result: "The reported .2 means one second attributed to the wrong speaker in this fixture." },
+      lab: { trace: "Follow permutations and min(costs). The assertions compare a boundary error with a perfect segmentation under renamed labels.", debug: "If the perfect renamed case seems wrong, inspect whether the best label mapping is tried.", challenge: "After the assertions, try error(\"XXXXX\"). Predict the better mapping and the number of confused seconds.", extension: "Design a one-second bin with both speakers talking and describe why it cannot be encoded with a single letter here." },
+      takeaway: "Diarization concerns the timing and attribution of speech across consistent speaker identities.",
+      check: "Why can prediction labels YYYXX score perfectly against AAABB?",
+    },
+    {
+      goal: "Place sourced statements into a SOAP draft and show when a section lacks evidence.",
+      sections: [
+        { heading: "Read the four sections", paragraphs: ["Subjective records what the person reports. Objective records observations or measurements. Assessment records professional interpretation. Plan records intended next actions. Each example turn has an ID for tracing."] },
+        { heading: "Leave unsupported sections empty", paragraphs: ["Use only turns that support a section. Week 42's Citation verification lesson shows why an available statement may not support a different claim. Keep source wording and IDs for review."] },
+        { heading: "Interpret section coverage cautiously", paragraphs: ["The toy coverage counts occupied sections. It provides no guarantee that a section is accurate, sufficiently detailed, or ready to be approved."] }
+      ],
+      example: { setup: "The fictional turns are “I feel tired,” “Form received,” and “Review paperwork tomorrow.”", steps: ["Put turn 1 in S and turn 2 in O. No turn supports an assessment, so A stays empty.", "Put turn 3 in P and count three filled sections out of four."], result: "The draft has 75% section coverage, with every included statement traceable by turn ID." },
+      lab: { trace: "Follow the predefined section-turn pairs. The assertions check the empty assessment and identity of copied text.", debug: "If A contains an interpretation, check which turn actually supports it.", challenge: "After the assertions, append (3,turns[3]) to draft[\"A\"]. Explain why simple source equality would still pass even though the section choice is wrong.", extension: "Add a fictional correction and record which original turn the correction supersedes." },
+      takeaway: "A structured draft gives each statement a place and a trace back to evidence.",
+      check: "Why could 100% section coverage represent a worse draft than 75% here?",
+    },
+    {
+      goal: "Check that reviewer approval applies to the current draft version.",
+      sections: [
+        { heading: "Identify the artifact being reviewed", paragraphs: ["An approval names a particular revision of the draft. Preserve the content associated with that version. Week 36's Provenance lesson shows why a corrected result needs its own evidence trail."] },
+        { heading: "Use a review gate before export", paragraphs: ["This toy function accepts only a reviewer and only for the latest version. Export requires a stored approval whose text matches the current draft. Changing text creates a new revision."] },
+        { heading: "Represent other decisions explicitly", paragraphs: ["A fuller workflow could record rejection, escalation, and reviewer identity. This fixture uses a role string and an in-memory history, which demonstrate the matching rule without proving identity."] }
+      ],
+      example: { setup: "Draft A is version 1. Draft B will become version 2.", steps: ["Approve version 1 through the reviewer role. Append Draft B and check that the old approval no longer matches.", "A writer cannot approve version 2. A reviewer can, restoring exportability for that version."], result: "The printed approvals contain both revision numbers, and only the current one authorizes the final export." },
+      lab: { trace: "Check the order of version and role conditions and the assertions after the edit.", debug: "If version 2 can export without review, check whether export checks one particular approval or any approval.", challenge: "After the assertions, append \"Draft C\" and try exportable() and approve(2,\"reviewer\").", extension: "Add a source revision to each approval and explain how a source correction should affect release." },
+      takeaway: "Approval follows the reviewed revision and the required role.",
+      check: "Why does the version 1 approval remain in history even after losing its ability to release the draft?",
+    },
+    {
+      goal: "Extract a typed date and recover its evidence from source offsets.",
+      sections: [
+        { heading: "Find the intended field", paragraphs: ["Structured extraction turns text into typed values. Match dates only after the Visit label. As in Week 41's Named entity recognition lesson, the span stores zero-based start and exclusive end offsets."] },
+        { heading: "Validate the captured value", paragraphs: ["Text matching a calendar shape can contain an impossible day. Convert it to a Python date and treat a ValueError as failure. Require a single matching field so ambiguity stays visible."] },
+        { heading: "Preserve evidence for review", paragraphs: ["Return the parsed value with its source slice. A reviewer can compare the original text, labels, and qualifiers with the normalized value."] }
+      ],
+      example: { setup: "The string contains “Next: 2032-07-01. Visit: 2032-06-03”.", steps: ["Match the Visit label and capture its date only, spanning indices 25 to 35.", "Parse it as a date and check the original slice equals the ISO representation. February 31 passes the pattern but fails parsing."], result: "The result is June 3, 2032, with offsets showing exactly which value supplied it." },
+      lab: { trace: "Follow the single-match check, date parser, and m.span(1). The assertions cover an exact source slice and an invalid date.", debug: "If Next is returned, check that the pattern anchors on the Visit label.", challenge: "After the assertions, call extract(\"Visit: 2032-06-03. Visit: 2032-06-04\"). Explain why no field is returned.", extension: "Design a typed quantity with unit and offsets and explain why the number alone is incomplete." },
+      takeaway: "A typed result with provenance can be validated both structurally and against its source text.",
+      check: "Why does February 31 fail after it has already matched the date pattern?",
+    },
+    {
+      goal: "Build an unsigned SOAP draft from two verified fictional transcript segments.",
+      sections: [
+        { heading: "Check the supplied words and attribution", paragraphs: ["The fixture simulates consultation audio with two time intervals in seconds, a speaker role, a target SOAP section, and manually supplied reference words. There is no sound file. The exact-word gate exercises Speech-to-text and the role metadata illustrates Diarization."] },
+        { heading: "Keep source context with the draft", paragraphs: ["Use the SOAP note lesson's sections and retain start, end, role, and text. The builder leaves unsupported sections empty. Clinician verification is a separate release step and the state field remains draft."] },
+        { heading: "Read the limit of this check", paragraphs: ["Exact equality catches missing “no” here. A correct transcript can still name the wrong speaker or be placed in the wrong section. The toy hold returns None without identifying the failed segment."] }
+      ],
+      example: { setup: "The patient's segment covers seconds 0–5 and the clinician's covers seconds 5–8.", steps: ["With “I have cough” supplied instead of “I have no cough,” the first comparison fails and build returns None.", "Pass both original references. The patient supplies S and the clinician supplies P. O and A stay empty."], result: "The result is an unsigned draft with two source intervals and no assessment." },
+      lab: { trace: "Follow zip over segments, words, and reference. The assertions check the negation failure and draft state with empty assessment.", debug: "If shortened words enter the draft, check that the equality test runs before appending.", challenge: "After the assertions, pass reference[:1] to build and explain the length check.", extension: "Draft a fictional speaker correction record with the old and new roles and the exact seconds affected." },
+      takeaway: "Trace every drafted statement before passing it to version-specific human review.",
+      check: "Why does a verified transcript still produce a draft instead of an approved note?",
+    },
+  ],
+  [
+    {
+      goal: "Trace a referral through permitted role-specific transitions.",
+      sections: [
+        { heading: "Name the current state", paragraphs: ["A referral requests attention from another service. A state machine permits certain changes according to the current state, event, and actor. Recall Week 43's Clinician verification gate before export."] },
+        { heading: "Require ordered acknowledgements", paragraphs: ["Approval permits sending. A service accepts the sent referral before closing it. Unexpected actions leave the state unchanged in the exercise."] },
+        { heading: "Plan for exceptions", paragraphs: ["Cancellation, late acceptance, and retry can occur in a real workflow. Store the identities of actions and make exception handling explicit instead of inferring success from a repeated attempt."] }
+      ],
+      example: { setup: "Start a fictional referral in draft and try sending it.", steps: ["The worker's send leaves draft unchanged. A reviewer can approve it, then the worker can send it.", "A repeated send and premature close leave sent unchanged. Service acceptance then enables closure."], result: "Only the four authorized transitions yield closed." },
+      lab: { trace: "Follow the three-part key passed to rules.get. The assertions check an invalid send, a duplicate, and premature close.", debug: "If sending works from draft, inspect whether the lookup includes current state.", challenge: "After the assertions, call step(\"sent\",\"accept\",\"worker\") and predict the unchanged result.", extension: "Add cancelled in a model of the workflow and specify what a later acceptance should record." },
+      takeaway: "A referral advances only when the event, actor, and current state match a rule.",
+      check: "Why does a duplicate send leave the referral in the same state?",
+    },
+    {
+      goal: "Check whether a fictional payer packet includes each required evidence type.",
+      sections: [
+        { heading: "Look up the applicable rule", paragraphs: ["Prior authorization is a request for payer approval for a service. The exercise uses mock policy keys consisting of payer and version, as in Week 42's Guideline versioning lesson."] },
+        { heading: "Compare required and supplied sets", paragraphs: ["Completeness here means every required document type appears. A duplicate contributes no additional type. If the policy key is unknown, send it for policy review before judging completeness."] },
+        { heading: "Track submissions separately from decisions", paragraphs: ["“Ready for review” describes the packet. A response belongs to a particular submission and should remain linked if an updated packet supersedes it."] }
+      ],
+      example: { setup: "Policy A v2 asks for request, report, and signature. Three files contain two reports and a request.", steps: ["Convert the files to a set with just report and request. Subtract them from the three required types.", "Report signature as missing. Adding it makes the packet ready for review."], result: "Three files without a signature leave one of the three evidence types absent." },
+      lab: { trace: "Follow the policy lookup and set difference. The assertions check the missing type and unknown version.", debug: "If the packet passes just because its list has length three, inspect whether you compared unique types.", challenge: "After the assertions, try check((\"A\",\"v2\"),[\"request\",\"signature\",\"signature\"]). Predict the missing type.", extension: "Assign each mock submission a version and describe where an acknowledgment for an earlier packet should go." },
+      takeaway: "A complete packet covers specific evidence requirements under a known version.",
+      check: "Why is “ready for review” the output even after all three document types are present?",
+    },
+    {
+      goal: "Find a time interval during which all required scheduling resources are free.",
+      sections: [
+        { heading: "Describe the resources and time interval", paragraphs: ["A slot needs all named resources such as a room and staff member. Times are minutes since midnight. Each interval includes its start and excludes its end, as in Week 42's Guideline versioning boundaries."] },
+        { heading: "Check both time and resource overlap", paragraphs: ["Two intervals overlap if the later start is earlier than the earlier end. A conflict also requires at least one common resource. The exercise rejects empty resource sets and nonpositive durations."] },
+        { heading: "Model operational constraints explicitly", paragraphs: ["Cleaning time or lunch closures can be added as busy periods. Different resources may need different buffers."] }
+      ],
+      example: { setup: "Room A and S1 are booked from minute 540 to 570, or 9:00 to 9:30.", steps: ["Room B with S1 from 560 to 590 shares staff and overlaps in time, so is blocked.", "Room A and S1 at 570 can start immediately. Testing every 15 minutes through 600 finds 570, 585, and 600."], result: "A free room cannot compensate for a shared staff conflict." },
+      lab: { trace: "Follow resources & r and the strict time comparison. The assertions test resource changes and the shared boundary.", debug: "If 570 conflicts, check whether equality counted as overlap.", challenge: "After the assertions, add busy.append((570,580,{\"A\"})) and recompute the feasible starts from the printed range.", extension: "Add a separate lunch period for S1 and see how it affects both rooms." },
+      takeaway: "A valid slot satisfies every resource constraint during the whole interval.",
+      check: "Why can two intervals touch at minute 570 without double-booking?",
+    },
+    {
+      goal: "Check a fictional plan's coverage date and listed service separately.",
+      sections: [
+        { heading: "Find the applicable plan record", paragraphs: ["The exercise uses a mock member ID, plan code, and start and end dates written year-month-day. The lookup starts with member identity. Missing records are sent for plan identification."] },
+        { heading: "Evaluate dates and service in order", paragraphs: ["The plan covers its start date through the day before its end date. After checking dates, look for the requested service in the plan's toy list."] },
+        { heading: "Explain the scope of the result", paragraphs: ["“Listed” says the simplified plan record lists the service on that date. Other conditions, limits, and actual payment decisions are outside the fixture."] }
+      ],
+      example: { setup: "Member M1 has plan P through March 31, 2031. The end date is April 1, exclusive.", steps: ["For March 31, visit is present in the benefits set and returns listed.", "April 1 fails the date test. A service other on March 31 passes the date but fails the service lookup."], result: "The program distinguishes date review from benefit review and missing plan identity." },
+      lab: { trace: "Follow verify's early returns. The assertions check consecutive dates around the coverage boundary.", debug: "If April 1 passes, check that the interval uses a strict end comparison.", challenge: "After the assertions, try verify(\"M2\",\"2031-03-31\",\"visit\") and identify the first branch.", extension: "Sketch two overlapping enrollments and note why an explicit ambiguity result would be needed." },
+      takeaway: "An eligibility result needs matching identity, a valid date range, and applicable benefit evidence.",
+      check: "Why is an unlisted service sent to a different queue from an expired plan?",
+    },
+    {
+      goal: "Check sequence continuity and approval order in a mock audit history.",
+      sections: [
+        { heading: "Track sequence and actor", paragraphs: ["An audit trail records which actor did what, in a recoverable order. Each fixture row stores sequence number, actor, and outcome. Week 36's Provenance lesson explains why preserving origin aids later review."] },
+        { heading: "Check a workflow invariant", paragraphs: ["An invariant is a condition that must hold throughout the workflow. Here, after creation the worker may send only once a human approval appears earlier in the logged sequence. Consecutive numbers alone cannot establish that."] },
+        { heading: "Keep separate attempts traceable", paragraphs: ["A retry can repeat an event or be a distinct new attempt. Use attempt IDs and reason codes when you need to distinguish the two. This toy trail checks ordering and approval for one workflow."] }
+      ],
+      example: { setup: "The log records 1 created, 2 approved by a human, and 3 sent by a worker.", steps: ["Remove the approval row. Sequences 1 and 3 reveal a gap.", "Rename the sent event to 2. The numbering passes but the approval flag remains False."], result: "The validator rejects both edits for two distinct reasons." },
+      lab: { trace: "Follow enumerate from 1 and the approved flag. The assertions cover both corrupted histories.", debug: "If the renumbered send passes, look for a check that treats continuity as sufficient.", challenge: "After the assertions, call valid([(1,\"writer\",\"created\"),(2,\"writer\",\"approved\"),(3,\"worker\",\"sent\")]). Explain which condition fails.", extension: "Extend the row shape in a copy with a request ID and explain when a human approval from another request should count." },
+      takeaway: "An audit trail should support checking both event order and permitted transitions.",
+      check: "Why does renumbering after deleting approval fail to restore a valid history?",
+    },
+    {
+      goal: "Simulate guarded scheduling and referral queuing with a successful retry.",
+      sections: [
+        { heading: "Bind evidence and approval to the request", paragraphs: ["The invented key is a referral ID and slot is a slot identifier, with no calendar or minute units. The enrolled flag and form token represent this week's Eligibility check and packet evidence. Approval must match the exact request-slot pair before the booking is attempted."] },
+        { heading: "Use receipts to replay success safely", paragraphs: ["This toy checks Scheduling constraint by rejecting an occupied slot. It also stores a receipt on successful booking, so a repeated pair returns the recorded result. The audit list records the outcome of each new attempt evaluated."] },
+        { heading: "Read the limits of the simulation", paragraphs: ["The program has no actual payer, calendar, or referral service. Failed attempts get no receipt and can be evaluated again. The booking and receipt are in memory and cannot establish recovery if something fails mid-operation."] }
+      ],
+      example: { setup: "R1 asks for slot 9 twice. R2 also wants 9. R3 asks for 10 without a form.", steps: ["R1's first call reserves 9 and queues the referral. The second returns its receipt without another audit row.", "R2 is marked reschedule because 9 is occupied. R3 is sent to verify because the required form is absent."], result: "Four calls yield one reservation and three distinct audit rows." },
+      lab: { trace: "Follow receipt lookup, evidence check, approval check, and slot conflict in order. The assertions check the retry, both failures, and one booked slot.", debug: "If R1 creates two audit rows, inspect whether the receipt returns before the audit append.", challenge: "After the assertions, call commit(\"R4\",10,True,[\"form\"],(\"R4\",11)) and verify slot 10 is still unbooked.", extension: "Describe an audit record that could reconcile a saved reservation with an uncertain referral queue result." },
+      takeaway: "A guarded action needs matching evidence, scoped approval, and traceable retry behavior.",
+      check: "Why does retrying R1 avoid both a new reservation and a new audit row?",
+    },
+  ],
+  [
+    {
+      goal: "Project a booking record to the fields a fictional scheduling task needs.",
+      sections: [
+        { heading: "Start with the purpose", paragraphs: ["Data minimization asks which information a task actually needs. This scheduler's toy contract needs a slot number and route token. It can omit the name, address, and note."] },
+        { heading: "Specify fields and their types", paragraphs: ["Build a fresh dictionary with selected fields. The lab requires an integer slot and string route. Week 36's ETL lesson introduced checking exact Python types where Boolean values would otherwise be accepted as integers."] },
+        { heading: "Interpret the reduction", paragraphs: ["A 60% decrease in field count measures the size of this projection by field count. It leaves sensitivity and linkability to be assessed separately, including unexpected nested fields."] }
+      ],
+      example: { setup: "The invented row has slot 9, route T7, name, address, and note.", steps: ["Copy slot and route into the new dictionary. Confirm their types match the interface.", "Compare two output fields with five input fields. Removing three gives 3 ÷ 5 = .60."], result: "The payload has just the delivery fields defined by the fixture." },
+      lab: { trace: "Follow the key tuple and type check. The assertions verify exact keys and that an extra input field is ignored.", debug: "If a new field leaks through, check whether the output copies the entire row.", challenge: "After the assertions, try project(dict(raw,route={\"token\":\"T7\",\"note\":\"fiction\"})) and explain the ValueError.", extension: "Draft separate field lists for a fictional reminder and aggregate report." },
+      takeaway: "Minimization is a choice about necessary data for a particular purpose.",
+      check: "Why does the percentage removed tell you little about the sensitivity of the remaining fields?",
+    },
+    {
+      goal: "Decide whether an actor's role, site, and assignment permit a fictional read.",
+      sections: [
+        { heading: "Connect roles and actions", paragraphs: ["Role-based access grants permissions to named responsibilities. In this fixture a clinician can read a note, an administrator can book, and an auditor can read an event."] },
+        { heading: "Check context alongside the role", paragraphs: ["The toy site must be A and a note read requires an active assignment represented by True. As in Week 44's Referral coordination lesson, permission is tied to more than an action name."] },
+        { heading: "Check access when the action happens", paragraphs: ["An assignment can expire or be revoked. Evaluate access at the time of a read or export. Keep separate permissions for actions with different effects."] }
+      ],
+      example: { setup: "Try four note reads from an assigned A clinician, assigned B clinician, unassigned A clinician, and assigned A administrator.", steps: ["Only the first has the action in its role, the correct site, and an assignment.", "The second fails site, the third assignment, and the fourth action permission."], result: "The output contains one allowed request out of four." },
+      lab: { trace: "Follow the chained checks in allow. The assertion also covers a role missing from the map.", debug: "If an unassigned clinician can read, inspect whether the assignment check applies specifically to read_note.", challenge: "After the assertions, compare allow(\"admin\",\"book\",\"A\",False) and allow(\"admin\",\"read_note\",\"A\",True).", extension: "Add an explicit export permission to a copy and describe how you would test revocation independently of note reading." },
+      takeaway: "A permission depends on the allowed action and the context in which it is requested.",
+      check: "Why does a clinician at site B fail despite having a role that can read notes?",
+    },
+    {
+      goal: "Review declared encryption and key placement for three fictional stores.",
+      sections: [
+        { heading: "Identify stored copies and keys", paragraphs: ["Encryption at rest protects stored content using cryptography. Cover backups and exports as well as the main store. A key management service, abbreviated KMS, is the expected key location in this mock policy."] },
+        { heading: "Distinguish encryption from key management", paragraphs: ["The checker independently records whether encryption is reported and whether the key is separated. An encrypted export with a locally stored key is still flagged by the second check."] },
+        { heading: "Ask what evidence the flags represent", paragraphs: ["The code reads inventory fields and performs no encryption. A restore drill can establish whether authorized access works and whether denied access, tampered content, or revoked keys are handled."] }
+      ],
+      example: { setup: "The primary reports encryption with kms, the backup reports no encryption and no key location, and the export reports encryption with local key storage.", steps: ["Primary meets both fixture predicates. Backup fails both.", "Export satisfies the enabled flag but fails key separation."], result: "One store has no review items, one has two, and one has a single issue." },
+      lab: { trace: "Follow the independent if conditions. The assertions check the three different findings.", debug: "If backup reports one issue, make sure one failed check did not skip the other.", challenge: "After the assertions, call findings((False,\"kms\")) and explain why its result differs from the original backup.", extension: "Describe the evidence a simulated restore could produce for authorized and unauthorized attempts." },
+      takeaway: "The inventory check identifies declared control gaps and which evidence to seek.",
+      check: "Why does the export receive a finding despite reporting encryption?",
+    },
+    {
+      goal: "Link visits using stable pseudonyms and trace who can resolve them.",
+      sections: [
+        { heading: "Replace direct identity with a controlled token", paragraphs: ["Pseudonymization assigns a replacement identifier while retaining a controlled mapping. This toy creates a random 128-bit token as 32 hexadecimal characters for each new person."] },
+        { heading: "Preserve a stable match across visits", paragraphs: ["The same person gets the same token within this in-memory vault. Check for token collisions so two people do not share one identifier. Week 37's Patient-level split lesson shows why matching stable identity matters."] },
+        { heading: "Limit reversal and linkage", paragraphs: ["The mock interface lets only a custodian resolve a token. Linked visit patterns and access to the mapping still carry privacy implications. Project-specific pseudonyms can limit cross-project links."] }
+      ],
+      example: { setup: "Three visits belong to D1, D2, and D1.", steps: ["Generate a token on first seeing D1 and another for D2. The final visit reuses D1's token.", "Count three visits and two unique tokens. Test custodian and analyst access separately."], result: "The program prints aggregate counts and leaves the randomized token strings out of the output." },
+      lab: { trace: "Trace the vault lookup and PermissionError. The assertions check stable matching, reversal, and analyst denial.", debug: "If D1 has two tokens, check whether an existing vault entry is reused.", challenge: "After the assertions, call token(\"D2\") again and compare it with rows[1] without printing either value.", extension: "Design a project key for the vault and describe how to verify linkage within a project and separation across projects." },
+      takeaway: "Stable tokens retain needed links while the mapping remains a separate control point.",
+      check: "Why can an analyst still join repeat visits even when forbidden to reverse a token?",
+    },
+    {
+      goal: "Check whether a field is allowed for a specific stated purpose.",
+      sections: [
+        { heading: "Evaluate the pair", paragraphs: ["Purpose limitation restricts which data can be used for a defined task. The fixture gives each allowed use as a pair of purpose and field. A permitted purpose can still be paired with an unexpected field."] },
+        { heading: "Measure the combinations explicitly", paragraphs: ["Take four purposes and three fields to get 12 pairs. Test membership for each pair. The allowed pairs cover route for reminders, count for reporting, and event for maintenance."] },
+        { heading: "Recheck delayed actions", paragraphs: ["A queued process may run after approval expires or access is revoked. Use the current purpose policy at the point of execution as well as checking the initial request."] }
+      ],
+      example: { setup: "The reporting purpose is known to the policy, and route is used by reminders.", steps: ["Test the pair (report, route) and see it missing. Test (report, count) and see it permitted.", "Count the three allowed pairs among all 12 and verify that training has no listed pair."], result: "The same field is allowed in one workflow and held in another." },
+      lab: { trace: "Follow product and pair membership. The assertions distinguish allowed reporting from unauthorized field-purpose combinations.", debug: "If every known purpose can use every known field, check whether you split the pair into two separate allowlists.", challenge: "After the assertions, add (\"report\",\"event\") to allowed and recompute checks. Predict the count and explain why this change is specific.", extension: "Sketch a queued report and indicate when to recheck if its approved purpose changes." },
+      takeaway: "A field-level purpose rule authorizes a specific combination of field and use.",
+      check: "Why is knowing that route is allowed somewhere insufficient for reporting to use it?",
+    },
+    {
+      goal: "Trace a synthetic reminder across a mock data boundary and inspect its recorded decisions.",
+      sections: [
+        { heading: "Name inputs to the boundary", paragraphs: ["The row has a numbered slot identifier, an opaque routing token, and an invented note. Each call also supplies a role, purpose, and Boolean destination-protection flag. The flag is simulated evidence and performs no verification or encryption."] },
+        { heading: "Apply this week's controls together", paragraphs: ["Role-based access and Purpose limitation permit the worker-reminder pair only when protected is True. Data minimization returns only slot and route. The audit records the decision without copying either source text or the route token."] },
+        { heading: "Document what the model leaves open", paragraphs: ["A threat model describes the asset, boundary, failure, owner, evidence for the control, and remaining risk. This mock checks just the stated gate and payload."] }
+      ],
+      example: { setup: "Four requests vary the role, purpose, or destination flag one at a time from the approved reminder.", steps: ["Worker plus reminder plus True returns {\"slot\":7,\"route\":\"opaque-19\"}. Each other request returns None.", "Read allow/hold decisions in the audit. Its strings contain no routing token."], result: "One request crosses the toy boundary. Three tests show independent ways the gate holds a request." },
+      lab: { trace: "Follow ok, the audit append, and the payload projection. The assertions check one payload and absence of the note and token in their respective outputs.", debug: "If a held request produces data, inspect whether all conditions joined by and are required.", challenge: "After the assertions, call submit(row,\"worker\",\"reminder\",1). Explain why 1 does not pass the fixture's identity comparison with True.", extension: "Design a clinic-issued token test and specify which records would provide evidence of the issuing clinic." },
+      takeaway: "A boundary control has a clear decision rule, a minimal authorized payload, and evidence of its outcome.",
+      check: "What protection does the True flag represent, and what does it actually establish in this lab?",
+    },
+  ],
+  [
+    {
+      goal: "Calculate the share of mature prospective cases with a known label.",
+      sections: [
+        { heading: "Define entry before observing new data", paragraphs: ["Prospective validation evaluates a frozen system on later cases under predeclared rules. Set the enrollment start, expected follow-up, and outcome definition first. Silent evaluation collects predictions without acting on them."] },
+        { heading: "Wait for the outcome horizon", paragraphs: ["Only cases with enough elapsed days are mature. Week 38's Survival analysis lesson shows why incomplete follow-up leaves outcome status unresolved. A mature case can still lack a recorded label."] },
+        { heading: "Report missing outcome evidence", paragraphs: ["Divide known mature labels by all mature cases. A case with a recorded 0 is a known non-event and belongs in the numerator. Missing labels can still bias an evaluation."] }
+      ],
+      example: { setup: "Enrollment starts on day 10, follow-up takes seven days, and the report is on day 20.", steps: ["Exclude day 9. Days 10, 13, and 16 enroll, but only days 10 and 13 have had seven days.", "Day 10 has label 0 and day 13 has no label. Divide one known label by two mature cases."], result: "Completeness is .5 among mature cases. It does not count day 16 as event-free." },
+      lab: { trace: "Follow the day comparison and None filter. The assertions check enrollment, maturity, and the observed zero.", debug: "If completeness becomes zero, check whether a truth test dropped label 0.", challenge: "In a copy, change the report day from 20 to 23 and update the mature count. Predict the new completeness before running.", extension: "Write a silent evaluation protocol with an explicit rule for delayed mature labels." },
+      takeaway: "Valid denominators distinguish who enrolled, who is mature, and who has a known outcome.",
+      check: "Why is one missing mature label included in the completeness denominator?",
+    },
+    {
+      goal: "Weigh an observed time saving against a predefined unresolved-error criterion.",
+      sections: [
+        { heading: "Define benefit and safety outcomes", paragraphs: ["Clinical utility asks whether use of a system helps the intended workflow or care outcome. In this fictional documentation comparison, utility includes time in minutes and the count of unsupported statements."] },
+        { heading: "Compare paired tasks", paragraphs: ["Each baseline and assisted duration belongs to the same task. Subtract assisted minutes from baseline minutes, sum those differences, and divide by total baseline duration."] },
+        { heading: "Set an outcome rule before comparison", paragraphs: ["The toy pilot passes only if time saved is positive and extra errors are at most zero. In a study, randomizing or counterbalancing order can reduce the influence of practice and fatigue."] }
+      ],
+      example: { setup: "Four tasks take 10, 12, 8, and 10 minutes ordinarily and 8, 9, 7, and 8 with assistance.", steps: ["Add ordinary time to get 40 minutes and assisted time to get 32. This is a saving of eight minutes or 20%.", "Assistance adds one unsupported statement while the ordinary tasks have none. The error condition fails."], result: "The fixture reports a time benefit and holds the pilot under its predefined rule." },
+      lab: { trace: "Follow strict zip, saved, extra, and passed. The assertion checks both the time saving and the failed combined condition.", debug: "If the pilot passes, inspect whether both conditions are required.", challenge: "In a copy, remove the additional error and revise the expected passed condition. Compare the unchanged duration result.", extension: "Sketch a fictional comparison where reviewers alternate which interface they use first and record time and effort separately." },
+      takeaway: "Time saved is one part of utility, alongside the outcomes the workflow must protect.",
+      check: "Why would measuring review time alone give a different pilot decision?",
+    },
+    {
+      goal: "Compare how two review interfaces affect detection and false alarms.",
+      sections: [
+        { heading: "Study the reviewer using the interface", paragraphs: ["Human factors asks how layout, workload, and interruptions affect a person's ability to notice and correct problems. As in Week 43's Clinician verification lesson, the reviewer needs access to relevant source evidence."] },
+        { heading: "Count both missed and false flags", paragraphs: ["A discrepancy found is a true positive. A flag on a clean draft is a false alarm. Use Week 37's Class imbalance denominators: divide detected discrepancies by all discrepant drafts and false alarms by all clean drafts."] },
+        { heading: "Test representative interruptions", paragraphs: ["Review order and repeated exposure can change performance. A simulated study can vary interface order and include interrupted review, ambiguous attribution, and recovery after an edit."] }
+      ],
+      example: { setup: "Four drafts have reference flags [1,0,1,0]. The compact interface flags only the first.", steps: ["Compact detects one of two and raises no false alarms among two clean drafts.", "A side-by-side interface flags the first three. It detects both discrepancies and raises one false alarm on a clean draft."], result: "Sensitivity rises from .5 to 1, while false-alarm rate rises from 0 to .5." },
+      lab: { trace: "Follow pair ordering and truth counts. The assertions verify both fractions for each interface.", debug: "If the side-by-side false-alarm rate is one-quarter, check which drafts belong in its denominator.", challenge: "After the assertions, try review([0,1,0,1]) and explain the resulting tradeoff.", extension: "Add a toy time-to-recovery measure to an interrupted review script and identify the starting and stopping events." },
+      takeaway: "Interface performance includes what users catch, what they miss, and what extra work they take on.",
+      check: "Why does the interface that finds both discrepancies still warrant a false-alarm measurement?",
+    },
+    {
+      goal: "Distinguish a change in overall accuracy from a change in accuracy within a group.",
+      sections: [
+        { heading: "Define what can drift", paragraphs: ["A deployed model can see different inputs, different relationships between inputs and outcomes, or different aggregate performance over time. Week 40's Dataset shift lesson introduced separating population mix from within-group rates."] },
+        { heading: "Compare periods with common weights", paragraphs: ["Find accuracy for each group in both periods. Apply the old group shares to the new group accuracies to estimate the aggregate under the old mix."] },
+        { heading: "Verify the reason with evidence", paragraphs: ["A case mix explanation depends on consistent definitions and labels. Delayed outcome reporting or small groups can obscure a true performance change. Report counts and investigate data changes."] }
+      ],
+      example: { setup: "Group A accuracy is 1 and B accuracy is .5. A falls from 80% to 20% of cases.", steps: ["The old overall accuracy is .8 × 1 + .2 × .5 = .9. The new aggregate is .2 × 1 + .8 × .5 = .6.", "Use old shares with new group rates to obtain .9 again."], result: "The drop is explained by the simulated mix change with stable within-group accuracy." },
+      lab: { trace: "Follow cohort, group filtering, and the weighted assertion. The flag in each tuple records whether a prediction was correct.", debug: "If rates change unexpectedly, inspect the generated row counts. Use even counts for group B in the supplied generator.", challenge: "After the assertions, make a copy of old with all Group B correctness flags set to zero and compute accuracy.", extension: "Compare the weighted results and explain how you would investigate a lower rate within one group." },
+      takeaway: "Compare group performance and group mix before attributing a drop to changed model behavior.",
+      check: "Why does a common mix restore the old accuracy in the original example?",
+    },
+    {
+      goal: "Calculate net benefit for a toy action rule at several probability thresholds.",
+      sections: [
+        { heading: "Translate a threshold into a tradeoff", paragraphs: ["Decision curve analysis compares the value of decisions at specified risk cutoffs. Here one detected event is worth one unit and a false positive costs p ÷ (1−p) units at threshold p."] },
+        { heading: "Count decisions and compare simple policies", paragraphs: ["Add the benefits of true positives and subtract weighted false positives. Divide by all cases. Evaluate the same cost when comparing actions for everybody, nobody, and the model rule."] },
+        { heading: "Explain threshold dependence", paragraphs: ["In Week 38's AUROC lesson, a ranking can stay unchanged after transforming probabilities. The same transformation can change who crosses a numeric cutoff, which changes the net benefit of acting."] }
+      ],
+      example: { setup: "Five cases include two events. At p=.25 the model flags scores .9, .6, and .4.", steps: ["Those flags yield two true positives and one false positive. With cost .25 ÷ .75 = 1/3, benefit is (2−1/3) ÷ 5 ≈ .333.", "Acting on all gives (2−3/3) ÷ 5 = .2. Acting on none gives zero."], result: "The model beats both toy comparisons at .25, while other thresholds can change that ordering." },
+      lab: { trace: "Follow benefit's sum and population denominator. The assertions check the model and all-case values at .25.", debug: "If false flags are charged .25, check the division by 1−p.", challenge: "After the assertions, compare benefit(.25,lambda s:s*s>=.25) to the original model rule and inspect which event is missed.", extension: "For cutoffs .5 and .75, calculate which action has the highest net benefit in the printed results." },
+      takeaway: "Net benefit combines detections and false alarms using a threshold-specific tradeoff.",
+      check: "Why can two models with unchanged ordering have different net benefits at .25?",
+    },
+    {
+      goal: "Apply a prospective safety rule to mature fictional drafts and explain the pause result.",
+      sections: [
+        { heading: "Write protocol fields before evaluation", paragraphs: ["The synthetic tuples give enrollment day, a probability-like error score, and a reference label with 1 for a discrepancy. The protocol starts on day 10, requires seven days of follow-up, and flags scores at least .5. The report time is day 20."] },
+        { heading: "Measure the safety endpoint", paragraphs: ["Use Prospective validation to identify mature drafts. Use Human factors detection vocabulary to count caught discrepancies and misses. The fictional rule pauses on any mature missing label or missed discrepancy."] },
+        { heading: "Keep outcomes and authority explicit", paragraphs: ["The code is an exercise for protocol logic with invented scores. Named review ownership, site strata, missing predictions, and investigation steps would be separate parts of a complete protocol."] }
+      ],
+      example: { setup: "Five drafts arrive on days 10, 11, 12, 13, and 19.", steps: ["The first four have seven days elapsed. Only the day-10 discrepancy, scored .8, reaches the cutoff. The day-11 discrepancy scores .3.", "Sensitivity is 1 ÷ 2. The miss activates the pause even though mature labels are present."], result: "The printed review result is the protocol decision, and the day-19 case remains pending." },
+      lab: { trace: "Follow the eligible filter, tp, fn, and pause. The assertion checks all three pieces.", debug: "If day 19 produces a missing-label pause, inspect whether maturity was checked before endpoint counts.", challenge: "In a copy, change the cutoff to .3. Predict the new counts and pause flag, update the assertion, then rerun.", extension: "Count false alarms for both thresholds and describe a review record for the original pause." },
+      takeaway: "A prospective safety endpoint needs a fixed cohort clock, denominator, cutoff, and response.",
+      check: "Why can complete outcome labels still produce a safety pause?",
+    },
+  ],
+  [
+    {
+      goal: "Describe a software function's intended use and identify a change that needs review.",
+      sections: [
+        { heading: "Write the intended purpose and scope", paragraphs: ["Software as a medical device is a concept for software intended for a medical purpose that functions independently of hardware medical devices. Intended use describes what the output is for, who uses it, where, and which population is in scope."] },
+        { heading: "Identify changes in claims", paragraphs: ["Formatting synthetic drafts and prioritizing people imply different decisions downstream. Record exclusions and compare proposed claims to the previously documented set before considering any change in scope."] },
+        { heading: "Use the checker as evidence preparation", paragraphs: ["This fixture checks missing fields and changed claims. A determination for real software depends on applicable rules and facts beyond the mock specification."] }
+      ],
+      example: { setup: "A student tool intended to format synthetic drafts adds a proposed claim to prioritize people.", steps: ["Compare required fields with the spec. User, population, and output appear. Exclusions and setting are missing.", "Subtract previously approved claims from the proposed set to isolate “prioritize people”."], result: "The output points to two missing fields and one scope change for review." },
+      lab: { trace: "Follow the two sorted lists in gaps. The assertion checks the missing fields and new claim.", debug: "If the existing format claim is reported as new, check the direction of set subtraction.", challenge: "After the assertions, add setting=\"classroom\" and exclusions=\"clinical decisions\" to a new spec and call gaps with both claims.", extension: "Describe who receives each proposed output and the decision it could influence." },
+      takeaway: "An intended-use record helps detect when a feature changes the decisions the software supports.",
+      check: "Why does adding the missing fields leave the new claim on the review list?",
+    },
+    {
+      goal: "Identify an unresolved hazard even when most control tests pass.",
+      sections: [
+        { heading: "Link hazards to controls and evidence", paragraphs: ["A hazard is a potential source of harm. A control is a measure intended to reduce risk. A risk register records the hazard, its control, and the evidence that it works."] },
+        { heading: "Review results by hazard", paragraphs: ["The toy check requires a named control, a nonempty set of tests, and every test in that row passing. A total pass fraction can hide an important failed test."] },
+        { heading: "Record residual risk", paragraphs: ["Residual risk is what remains after the control. Passing checks establish behavior under specified test cases. Assign an owner and document cases outside the evidence, using Week 46's prospective and human-factors lessons when needed."] }
+      ],
+      example: { setup: "Two tests pass for source matching. Two of three pass for encounter locking.", steps: ["The source-matching evidence is complete under the fixture's rule. The encounter-lock evidence includes one failure.", "Four of five checks pass overall but the register still returns misroute."], result: "The output identifies the failed encounter-lock control as an unresolved issue." },
+      lab: { trace: "Follow all(tests) and the empty-evidence condition. The assertion checks the failed hazard and a control with no tests.", debug: "If an empty test list passes, remember that Python's all([]) returns True and requires a separate check here.", challenge: "After the assertions, call unresolved((\"encounter lock\",[True,True,True])) and unresolved((\"\",[True])). Explain both outcomes.", extension: "Describe a regression check for switching an encounter while a draft is open and identify what residual risk remains." },
+      takeaway: "A risk register keeps a specific failure traceable to the hazard it leaves open.",
+      check: "Why is an overall pass percentage insufficient to decide that the mock workflow is ready?",
+    },
+    {
+      goal: "Find why the same synthetic FHIR Observation passes one mock endpoint and fails another.",
+      sections: [
+        { heading: "Test meaning as well as structure", paragraphs: ["Interoperability means systems can exchange information and use it as intended. Week 34's Resource reference lesson introduced linking an Observation to the right subject. Local endpoint profiles may add expectations."] },
+        { heading: "Apply the receiving contract", paragraphs: ["Both mock sites require an Observation with final status and a nonempty code.text. Site B also requires a subject.reference. A real contract would specify units, coded values, authorization, and identifier resolution."] },
+        { heading: "Name the limits of the tests", paragraphs: ["This code checks only selected strings and presence. It cannot tell whether a reference resolves or a measurement has a meaningful unit. The final-only rules belong to these two invented endpoints."] }
+      ],
+      example: { setup: "Start with a final Observation whose code.text is Demo and which has no subject.", steps: ["A accepts because its fields are present. B rejects it because the reference is missing.", "Add Patient/demo and B accepts. Change final to preliminary and the shared status rule rejects it."], result: "The final printed record is accepted by both sites, but only after the local requirement is met." },
+      lab: { trace: "Follow the shared checks and the site-specific final condition. The assertions check both endpoint outcomes and a status failure.", debug: "If unknown sites accept the record, inspect the allowed-site test before the local rule.", challenge: "After the assertions, test accept(dict(r,subject={\"reference\":\"\"}),\"B\") and repeat on A.", extension: "Add a fictional coded quantity with units and write tests for preserving value and unit during an exchange." },
+      takeaway: "An interoperability test should specify both shared fields and receiver-specific meaning.",
+      check: "Why does acceptance by endpoint A give limited evidence about acceptance by B?",
+    },
+    {
+      goal: "Map where a fictional application stores and sends records.",
+      sections: [
+        { heading: "Inventory components and flows", paragraphs: ["Data residency concerns where information is stored or processed. Draw links from source to destination for API traffic, primary storage, backups, telemetry, and any other paths in scope."] },
+        { heading: "Distinguish known and unknown regions", paragraphs: ["The fixture's approved region is R1. A known R2 location prompts transfer review. Unknown locations prompt locating the component. As in Week 45's Purpose limitation lesson, the applicable policy needs the actual context."] },
+        { heading: "Trace indirect paths", paragraphs: ["Information can leave a region through backups, remote support, or failover even if the first destination stays in region. Record which facts remain unresolved."] }
+      ],
+      example: { setup: "The API and store are in R1, backup in R2, and telemetry has no known region.", steps: ["Mark the two R1 nodes in scope. Trace store to backup and record review transfer.", "Trace API to telemetry and record locate. Two of four have confirmed R1 locations."], result: "The report distinguishes a known transfer from an undocumented destination." },
+      lab: { trace: "Follow review and the flow endpoint assertion. The assertions check the known and unknown branch results.", debug: "If telemetry is treated as in scope, check what None means before comparing region names.", challenge: "After the assertions, set nodes[\"telemetry\"]=\"R1\" and recompute the audit. Identify the remaining unresolved destination.", extension: "Add a fictional regional failover link and trace all destinations reachable from the API." },
+      takeaway: "Residency review follows the entire flow and records evidence for each destination.",
+      check: "Why does an unknown region require a different action from a known R2 location?",
+    },
+    {
+      goal: "Measure restoration time and the age of restored data in a toy outage.",
+      sections: [
+        { heading: "Separate service and state objectives", paragraphs: ["The recovery time objective, RTO, is the target elapsed time to restore service. The recovery point objective, RPO, is the target maximum age of restored data relative to the outage."] },
+        { heading: "Reconstruct what was restored", paragraphs: ["A snapshot contains data through a specified time. Compare its timestamp to the outage time and compare the restored entries with those recorded before the outage. Week 36's Provenance lesson helps trace which sources were included."] },
+        { heading: "Explain what replay can recover", paragraphs: ["A durable event journal may allow replay of writes made after the snapshot. Restoring availability still leaves reconciliation if any required records cannot be recovered."] }
+      ],
+      example: { setup: "The outage starts at minute 100. A snapshot covers data through minute 94 and service returns at minute 112.", steps: ["Compute 112−100 = 12 minutes elapsed. That meets the 15-minute time target.", "Compute 100−94 = 6 minutes of snapshot age. That exceeds the five-minute recovery point target. Writes C and D remain missing."], result: "The toy system comes back quickly enough and still has two writes to reconcile." },
+      lab: { trace: "Follow the timestamp filter and missing list. The assertion separately checks the two targets and missing entries.", debug: "If only elapsed time is reported, add the snapshot timestamp and check which writes it contains.", challenge: "After the assertions, simulate replaying missing[0] into restored. Recompute the missing list and the newest recovered write's time.", extension: "Describe how your investigation changes if the latest snapshot is unusable." },
+      takeaway: "Time to restore and how much data was restored answer different questions.",
+      check: "How can a system meet the time target while missing the recovery point target?",
+    },
+    {
+      goal: "Replay offline edits and explain why a duplicate, an older base, and an unapproved region take different paths.",
+      sections: [
+        { heading: "Attach identity and version to each queued edit", paragraphs: ["Each synthetic operation has an edit key, base version, proposed draft text, and fictional destination region. The record starts at version 1. Data residency gates the destination and a receipt binds a successful key to the submitted base and text."] },
+        { heading: "Compare versions before changing a record", paragraphs: ["Only an edit based on the current version can update the draft. The version increments on success. A receipt for the same edit allows a retry without reapplying it. A reused key with different contents signals conflict."] },
+        { heading: "Gather evidence beyond the fixture", paragraphs: ["This in-memory replay has no durable queue or crash recovery. A broader design could link an intended-use statement, component and region map, risk register, and measured recovery exercise using this week's Risk management and Recovery time objective lessons."] }
+      ],
+      example: { setup: "A and B are distinct edits based on version 1 in R1. A is sent twice. C is sent to R2.", steps: ["Apply A, setting text one and version 2. Its retry matches the receipt and returns duplicate.", "B's base is stale and goes to review. C matches version 2 but returns hold because the destination is R2."], result: "Four transmissions produce one mutation. Each remaining response names a different condition." },
+      lab: { trace: "Follow destination, receipt, and base checks. The assertion checks all outcomes and the final version.", debug: "If B overwrites one, check whether the current-version comparison runs before update.", challenge: "After the assertions, call sync(\"A\",1,\"changed\",\"R1\") and explain the key conflict.", extension: "For a durable-replay extension, persist edits and receipts locally, interrupt the replay after an applied edit, and measure recovery. Include the processing map, intended use, and unresolved risks with the test results." },
+      takeaway: "An offline queue needs evidence tying each mutation to its key, base version, and allowed destination.",
+      check: "Why should reusing key A with changed text be different from retrying A unchanged?",
+    },
+  ],
+  [
+    {
+      goal: "Assign one accountable owner and an action role to each synthetic governance decision.",
+      sections: [
+        { heading: "Distinguish accountability from execution", paragraphs: ["Clinical governance names how decisions about quality and safety are made. In this matrix A means accountable for the final decision, R means responsible for carrying out work, and C means consulted."] },
+        { heading: "Find ambiguous or missing authority", paragraphs: ["This toy rule requires exactly one A and at least one R per decision. Two accountable owners create ambiguity about who has final authority, and no responsible role leaves execution unassigned."] },
+        { heading: "Prepare for escalation", paragraphs: ["Week 46's Prospective validation lab can pause a workflow. A governance plan needs escalation paths, after-hours coverage, and a way to locate an empowered decision maker during that pause."] }
+      ],
+      example: { setup: "Data quality, pause, and communications each have an owner row. Pause has two roles marked A.", steps: ["Check every row for one A and at least one R. Only pause fails.", "Change ops lead to consulted. The clinical lead remains accountable and the reviewer remains responsible."], result: "The final print shows one accountable owner for each decision." },
+      lab: { trace: "Follow conflicts before and after the edit. The assertions check the original conflict and its repair.", debug: "If pause passes with two As, check that the validator requires the A count to equal one.", challenge: "After the assertions, set matrix[\"pause\"][\"reviewer\"]=\"C\" and run conflicts again. Identify the new cause.", extension: "Write a short escalation scenario and define how you would measure the time to find the empowered owner." },
+      takeaway: "Governance makes decision authority and responsibility explicit before escalation is needed.",
+      check: "Why is one accountable owner and no responsible actor still a conflict in this fixture?",
+    },
+    {
+      goal: "Evaluate whether a human decision releases the exact source and draft versions.",
+      sections: [
+        { heading: "Identify what the approval covers", paragraphs: ["Human oversight requires a person with authority and access to relevant evidence. The release fixture binds a reviewer approval to both source revision and draft version, extending Week 43's Clinician verification gate."] },
+        { heading: "Check the action and version together", paragraphs: ["An approve action is required. A rejection remains a hold even if its versions match. A change to the source or draft invalidates the old approval for release."] },
+        { heading: "Make the other decisions meaningful", paragraphs: ["A workflow can record edit, reject, or escalate actions with evidence spans and a responsible reviewer. A passing Boolean gate tests release policy locally and does not measure review quality."] }
+      ],
+      example: { setup: "A reviewer approves source version 3 with draft version 1.", steps: ["The exact version pair can release. When draft version becomes 2, the same approval fails.", "A rejection of version 2 matches that version but fails the action condition."], result: "One of three attempts releases. An author acting as approver also fails." },
+      lab: { trace: "Follow the role, action, and tuple equality. The assertions check original approval, stale approval, rejection, and role.", debug: "If version 2 releases, check that both versions appear in the equality.", challenge: "After the assertions, call releasable((4,1),approval). Explain why source revision matters even when the draft version stayed 1.", extension: "Describe how you would record a correction arriving while a reviewer has the draft open and test the resulting hold." },
+      takeaway: "An oversight decision authorizes a particular action on a particular reviewed version pair.",
+      check: "Why does a correct source and draft pair still stay held when the decision is reject?",
+    },
+    {
+      goal: "Build a narrow safety argument and verify that evidence applies to the current build.",
+      sections: [
+        { heading: "Link a claim to evidence", paragraphs: ["A safety case explains why specific risks are acceptably controlled for a defined use. Start with narrow claims, such as quotations are traceable and release requires review, and tie each to an evidence item."] },
+        { heading: "Check evidence against the release", paragraphs: ["Week 47's Risk management lesson connects controls to passing tests. Here every evidence item must exist, have passed, and name the current build. A previous success cannot substitute for evidence of this build."] },
+        { heading: "Document limits of the argument", paragraphs: ["Evidence can include tests, workflow observations, and incident exercises. A supporting test is evidence for its specified case. Keep scope and gaps visible where behavior, human review, or source quality remain uncertain."] }
+      ],
+      example: { setup: "Quote passed on build 8. Gate passed on build 7. The release is build 8.", steps: ["Quote supports traceable quotation for the current build. Gate's version does not match.", "Add a build-8 passing gate record. The list of open claims becomes empty."], result: "The exercise now finds evidence on both narrow claims for build 8." },
+      lab: { trace: "Follow the evidence tuple lookup and comparison. The assertions check the open gate claim and its closure.", debug: "If build 7 evidence satisfies build 8, inspect whether comparison uses only the pass flag.", challenge: "After the assertions, set evidence[\"quote\"]=(8,False) and call open_claims(8). Predict which claim reopens.", extension: "Add a claim on encounter binding and name a positive test, a negative test, and a limitation outside those tests." },
+      takeaway: "A safety argument should show which evidence supports each bounded claim for the released build.",
+      check: "Why does a passing gate test from build 7 leave an open claim for build 8?",
+    },
+    {
+      goal: "Apply separate rules for small samples, correction trends, and serious incidents.",
+      sections: [
+        { heading: "Count events with a denominator", paragraphs: ["A post-deployment monitor tracks outcomes after release. Each synthetic reviewed draft has flag 1 for correction or 0 for none. The trend rule waits for five reviewed drafts before computing a correction fraction."] },
+        { heading: "Use distinct triggers", paragraphs: ["A rate exceeding .20 triggers trend review. Exactly .20 does not exceed the threshold. The serious flag takes precedence even when the sample is small or empty."] },
+        { heading: "Plan versioned investigation", paragraphs: ["Week 46's Model drift lesson explains why changes in mix or label reporting can affect an aggregate. Track oversight windows by version, check telemetry gaps, and name a responder for each alert."] }
+      ],
+      example: { setup: "Compare one correction and two corrections in two windows with five reviewed drafts each.", steps: ["One correction is .20 exactly, so continue under the strict rule.", "Two corrections are .40, so review the trend. A reported serious incident escalates before checking count."], result: "The same monitoring system distinguishes ordinary trends from immediate serious events." },
+      lab: { trace: "Follow the serious branch, minimum-size check, and rate comparison. The assertions cover the boundary and both alert paths.", debug: "If one of five triggers review, check whether the comparison is > or >=.", challenge: "After the assertions, call action([1,1,0,0]). Then pass True for serious and explain the change.", extension: "Design a version-specific window with one delayed outcome and explain how missing telemetry affects its denominator." },
+      takeaway: "A monitoring decision needs a defined denominator, threshold, and escalation owner.",
+      check: "Why does serious incident escalation precede the minimum count condition?",
+    },
+    {
+      goal: "Use measurable readiness evidence to decide the next phase of a fictional rollout.",
+      sections: [
+        { heading: "Define evidence required to advance", paragraphs: ["An implementation plan lays out scope, timing, responsibilities, training, and fallback. The toy gates call for a recovery test, an oversight owner, and trained reviewers. Connect recovery to Week 47's Recovery time objective lesson and oversight to this week's Clinical governance."] },
+        { heading: "Separate rollout phases", paragraphs: ["Simulation exercises the process with invented cases. Silent evaluation records predictions without acting on them, as in Week 46's Prospective validation lesson. The toy plan proposes silent evaluation only after all three readiness fields are True."] },
+        { heading: "Keep criteria and ownership reproducible", paragraphs: ["Name what evidence satisfies each gate and who checks it. Missing or false fields leave a list of outstanding conditions before the next phase."] }
+      ],
+      example: { setup: "A fictional record confirms recovery and oversight but flags training as False.", steps: ["Read each required field and collect training in the missing list. The current phase stays simulation.", "Set training to True with everything else unchanged. The next phase becomes silent evaluation."], result: "Each required field must have evidence before advancing one phase." },
+      lab: { trace: "Follow record.get and the comparison with True. The assertions check false, all passing, and completely missing inputs.", debug: "If a missing field allows advancement, check whether the function iterates over required fields or just supplied fields.", challenge: "After the assertions, call next_phase(dict(ready,training=\"complete\")). Explain why the status text fails the Boolean check.", extension: "Write the evidence you would show for the recovery, oversight, and training entries and identify each owner." },
+      takeaway: "A rollout gate makes advancement depend on specified evidence and accountable review.",
+      check: "What evidence is still required when recovery and oversight are both ready?",
+    },
+    {
+      goal: "Integrate source retrieval, encounter matching, and version-bound approval in a CareGrid demonstration.",
+      sections: [
+        { heading: "Trace the three inputs to a queue decision", paragraphs: ["Each synthetic request contains an encounter key, source version tag, target encounter, draft revision number, and an approval tuple. Use the Week 42 integration lab, which pairs quotations with applicable source IDs, to keep the retrieved quote tied to source v2. The fixture supplies one fictional source passage."] },
+        { heading: "Require a matching encounter and current review", paragraphs: ["Use this week's Human oversight gate and Week 47's Risk management focus on encounter binding. First reject missing source text, then reject a target different from the request encounter, then check an approval tuple tied to encounter, source, and draft version."] },
+        { heading: "Present what the demo establishes", paragraphs: ["There are no actual patient records, trained models, units, or live deliveries. Show a passing path and three failures with traceable reasons. A fuller demo can connect these tests to a safety case, monitor thresholds, and a phased implementation decision."] }
+      ],
+      example: { setup: "The base tuple is E1, source v2, target E1, draft 2, and approval (E1,v2,2).", steps: ["The quote exists and all bindings match, so the reviewed draft queues. A missing source stops before draft assembly.", "Target E2 fails encounter binding. Version 1 approval for version 2 reaches the review gate and fails. One of four queues."], result: "The printed acceptance fraction .25 describes these chosen scenarios, and the review labels identify where the other cases stopped." },
+      lab: { trace: "Follow route in order through the source table, draft, and version tuple. The assertion checks all four result labels.", debug: "If the stale approval queues, verify the check includes encounter, source, and current version together.", challenge: "After the assertions, call route(\"E1\",\"missing\",\"E2\",2,(\"E1\",\"v2\",1)). Predict the first reported reason and explain the other failed conditions.", extension: "Present a reproducible four-case demo, a diagram of the three gates, and a safety case citing each test result. State the monitoring thresholds and the phase your fictional implementation plan permits." },
+      takeaway: "A capstone demo is reproducible when each routed or held case has a specific evidence trail.",
+      check: "Why does a valid quote still leave a draft held if the encounter or approval does not match?",
+    },
+  ],
 ];
