@@ -391,21 +391,36 @@ function entry(w,i){
   const [intro,extension]=textbook[w.id-1][i]||['',w.task]
   return {...chapters[w.id][i],name,definition,intro,extension,guide:guides[w.id-1][i],caseText:scenarios[w.id-1][i]||''}
 }
-function reading(e){
-  return Math.ceil([e.intro,e.definition,e.theory,e.analysis,e.example,e.debug,e.challenge,e.extension,e.caseText,e.guide].join(' ').split(/\s+/).length/175+e.code.split('\n').length/12)
+const inlineCode=/`([^`\n]+)`/g
+const prose=s=>esc(s).replace(inlineCode,'<code>$1</code>')
+const paragraph=s=>'<p>'+prose(s)+'</p>'
+const sectionText=sections=>sections.flatMap(({heading,paragraphs})=>[heading,...paragraphs])
+function lessonText(copy){
+  const {goal,sections,example,lab,takeaway,check}=copy
+  return [
+    goal,...sectionText(sections.slice(0,2)),
+    example.setup,...example.steps,example.result,...sectionText(sections.slice(2)),
+    lab.trace,lab.debug,lab.challenge,lab.extension,takeaway,check
+  ].map(s=>s.replace(inlineCode,'$1'))
 }
-const paragraphs=s=>s.split(/\n+/).filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join('')
+function reading(copy,code){
+  return Math.ceil(lessonText(copy).join(' ').split(/\s+/).length/175+code.split('\n').length/12)
+}
 const chapterURL=(w,i)=>'#lesson/'+w.id+'/'+(i+1)
 function matchesFor(w){
-  const q=term.trim().toLowerCase()
+  const q=term.trim()
   if(!q)return []
-  return chapters[w.id].flatMap((_,i)=>{
+  const pattern=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'iu')
+  return lessonCopy[w.id-1].flatMap((copy,i)=>{
     const e=entry(w,i)
-    const line=Object.entries(e).find(([k,t])=>k!=='lines'&&t.toLowerCase().includes(q))?.[1]
-    if(!line)return []
-    const at=line.toLowerCase().indexOf(q),start=Math.max(at-55,0),end=at+q.length+75
-    const excerpt=(start?'…':'')+esc(line.slice(start,at))+'<mark>'+esc(line.slice(at,at+q.length))+'</mark>'+esc(line.slice(at+q.length,end))+(end<line.length?'…':'')
-    return ['<a class="hit" href="'+chapterURL(w,i)+'"><strong>'+esc(e.name)+'</strong><small>'+excerpt+'</small></a>']
+    for(const line of [e.name,...lessonText(copy),e.code,e.output]){
+      const match=pattern.exec(line)
+      if(!match)continue
+      const at=match.index,after=at+match[0].length,start=Math.max(at-55,0),end=after+75
+      const excerpt=(start?'…':'')+esc(line.slice(start,at))+'<mark>'+esc(match[0])+'</mark>'+esc(line.slice(after,end))+(end<line.length?'…':'')
+      return ['<a class="hit" href="'+chapterURL(w,i)+'"><strong>'+esc(e.name)+'</strong><small>'+excerpt+'</small></a>']
+    }
+    return []
   })
 }
 function searchWeek(w){return w.title.toLowerCase().includes(term.trim().toLowerCase())||matchesFor(w).length}
@@ -441,49 +456,66 @@ document.addEventListener('click',async e=>{
   b.textContent='Copied'
   setTimeout(()=>b.textContent='Copy code',1800)
 })
-function labHTML(w,i,e){
+function labHTML(w,i,e,lab){
   const k=w.id+'-'+i,file='atlas_w'+w.id+'_lab'+(i+1)+'.py'
-  const base=i===5?'Complete this week’s five examples. Combine '+w.concepts.map(x=>x[0]).join(', ')+'.':(i?'Review '+w.concepts[i-1][0]+' and the worked case above.':'Read the worked case and identify its inputs and outputs.')
   const commands='python3 --version\npython3 '+file
-  return `<section class="practice"><div class="eyebrow">LAB ${i+1} OF 6 · PYTHON</div>
-    <h2>${i===5?'Run the integrated example':'Experiment with '+esc(e.name)}</h2>
-    <p><strong>Prerequisites</strong> · ${esc(base)} You’ll need basic Python and a terminal.</p>
+  return `<section class="practice">
+    <h3>Try it</h3>
     <ol class="steps">
-      <li><strong>Prepare your workspace</strong><p>Use Python 3.11 or 3.12 in a writable folder. Save the program as <code>${file}</code>. It uses the standard library and local fixtures. Leave optimisation off so assertions run.</p></li>
-      <li><strong>Trace the program</strong><p>${esc(e.guide)}</p><p>Follow the checks on ${e.lines.includes(',')?'lines':'line'} ${esc(e.lines)} before running it.</p>
+      <li><h4>Trace the program</h4>${paragraph(lab.trace)}
+      <p>Follow the checks on ${e.lines.includes(',')?'lines':'line'} ${esc(e.lines)}.</p>
       ${codeBlock(e.code,file)}</li>
-      <li><strong>Run the automated checks</strong><p>From the same folder, run these commands. On Windows you can substitute <code>py -3</code> for <code>python3</code>.</p>
+      <li><h4>Run the code and check the result</h4><p>Save the program as <code>${file}</code>. In a terminal, open the folder with the file. On Windows you can substitute <code>py -3</code> for <code>python3</code>.</p>
       ${codeBlock(commands,'Terminal')}
-      <details><summary>Compare expected output</summary>${codeBlock(e.output,'Program output',false)}<p>The version line comes from the first command. The script should finish without an AssertionError.</p></details></li>
-      <li><strong>Investigate a failure</strong><p>${esc(e.debug)}</p></li>
-      <li><strong>Independent challenge</strong><p>${esc(e.challenge)}</p></li>
+      <details><summary>Compare expected output</summary>${codeBlock(e.output,'Program output',false)}<p>The version line comes from the first command. The script should finish without an <code>AssertionError</code>.</p></details></li>
+      <li><h4>Investigate a failure</h4>${paragraph(lab.debug)}</li>
+      <li><h4>Make a prediction and try a change</h4>${paragraph(lab.challenge)}</li>
     </ol>
-    <div class="assignment"><strong>${i===5?'Weekly deliverable':'Apply it to a larger task'}</strong><p>${esc(e.extension)}</p></div>
+    <div class="assignment"><h4>${i===5?'Weekly deliverable':'Extend the exercise'}</h4>${paragraph(lab.extension)}</div>
     <label class="labdone"><input type="checkbox" data-lab="${k}" ${state.labs?.[k]?'checked':''}> Lab completed</label></section>`
+}
+function lessonSections(sections){
+  return sections.map(({heading,paragraphs})=>
+    '<section><h3>'+prose(heading)+'</h3>'+paragraphs.map(paragraph).join('')+'</section>'
+  ).join('')
 }
 function lesson(){
   const w=weeks[current-1],phase=phases[w.phase],i=chapterNo()-1,e=entry(w,i)
   const items=chapters[w.id].map((_,j)=>entry(w,j))
+  const copies=lessonCopy[w.id-1],copy=copies[i],example=copy.example
+  const deeper=copy.sections.slice(2)
   const prev=i?chapterURL(w,i-1):current>1?'#lesson/'+(current-1)+'/6':'#curriculum'
   const next=i<5?chapterURL(w,i+1):'#quiz/'+current
   return `<div class="trail"><a href="#curriculum">Curriculum</a> / Module ${w.phase+1} / Week ${current}</div>
   <h1>${esc(w.title)}</h1>
   <div class="bookgrid">
     <div class="chapters card">
-      <strong>In this week</strong><small>${items.reduce((s,x)=>s+reading(x),0)} min reading · 6 labs</small>
+      <strong>In this week</strong><small>${items.reduce((s,x,j)=>s+reading(copies[j],x.code),0)} min reading · 6 labs</small>
       ${items.map((x,j)=>`<a href="${chapterURL(w,j)}" ${j===i?'aria-current="page"':''}><span id="labmark${j}">${state.labs?.[current+'-'+j]?'✓':j+1}</span>${esc(x.name)}</a>`).join('')}
       <a href="#quiz/${current}">Weekly assessment</a>
     </div>
     <div class="reading">
       <article class="card">
-        <div class="eyebrow">${i===5?'Integration':'Chapter '+(i+1)+' of 5'} · ${reading(e)} min read</div>
+        <div class="eyebrow">${i===5?'Integration':'Chapter '+(i+1)+' of 5'} · ${reading(copy,e.code)} min read</div>
         <h2 class="chaptertitle">${esc(e.name)}</h2>
-        <p class="definition">${esc(e.definition)}</p>
-        ${paragraphs(e.intro)}${paragraphs(e.theory)}
-        <h3>Worked example</h3>${paragraphs(e.example)}
-        ${e.analysis?'<h3>Taking it further</h3>'+paragraphs(e.analysis):''}
-        ${e.caseText?'<div class="assignment"><strong>Recognise the concept · '+esc(e.name)+'</strong><p>'+esc(e.caseText)+'</p></div>':''}
-        ${labHTML(w,i,e)}
+        <section>
+          <h3>What you’ll learn</h3>
+          <p class="lesson-goal">${prose(copy.goal)}</p>
+        </section>
+        ${lessonSections(copy.sections.slice(0,2))}
+        <section>
+          <h3>Worked example</h3>
+          ${paragraph(example.setup)}
+          <ol class="example-steps">${example.steps.map(step=>'<li>'+prose(step)+'</li>').join('')}</ol>
+          ${paragraph(example.result)}
+        </section>
+        ${deeper.length?'<details class="lesson-depth"><summary>Taking it further</summary>'+lessonSections(deeper)+'</details>':''}
+        ${labHTML(w,i,e,copy.lab)}
+        <section class="lesson-takeaways">
+          <h3>Takeaways</h3>
+          ${paragraph(copy.takeaway)}
+          <p><strong>Check your understanding</strong><br>${prose(copy.check)}</p>
+        </section>
       </article>
       <div class="pager"><a href="${prev}">${i?'Previous chapter':current>1?'Previous week':'Curriculum'}</a><a href="${next}">${i<5?'Next · '+esc(items[i+1].name):'Start assessment'}</a></div>
       <section class="card"><h3>Week ${current} notes</h3><textarea aria-label="Week notes" id="notes" placeholder="Record your predictions, results and remaining questions…">${esc(state.notes[current]||'')}</textarea><small>Saved automatically on this device</small></section>

@@ -7,7 +7,6 @@
 .chapters small{margin-bottom:14px}.chapters a{display:flex;gap:12px;padding:10px;margin:2px -6px;font-size:.94rem;color:var(--ink);border-radius:9px;line-height:1.4}.chapters a span{color:var(--accent)}
 .chapters a[aria-current],.chapters a:hover,.hit:hover{background:var(--soft)}.chapters a:last-child{border-top:1px solid var(--line);margin-top:12px;color:var(--accent)}
 .reading{min-width:0;overflow-wrap:anywhere}.reading article{padding:clamp(18px,3vw,44px)}.reading article p{color:var(--ink);line-height:1.76;font-size:1.0625rem}.reading .chaptertitle{font-size:clamp(1.65rem,3vw,2.25rem);line-height:1.16}
-.reading article .definition{font-weight:600;padding-left:16px;border-left:3px solid var(--accent);margin:22px 0}
 .reading article h3{margin:26px 0 12px;font-size:1.25rem}
 .practice{border-top:1px solid var(--line);padding-top:30px;margin-top:28px}
 .assignment{background:var(--soft);border-radius:12px;padding:18px;margin:16px 0}
@@ -25,3 +24,13 @@ aside{overflow:auto}.resource{font-weight:600}.resource small{font-weight:400}
 
 .codebuttons{display:flex;gap:8px;flex-wrap:wrap}.sample .row{flex-wrap:wrap}.sample span{overflow-wrap:anywhere}.chaptertitle,.chapters{overflow-wrap:anywhere}
 @media(max-width:480px){.sample .row{padding:12px}.codebuttons{width:100%}.sample button{flex:1}}
+
+.reading article .lesson-goal{font-weight:600;padding-inline-start:16px;border-inline-start:3px solid var(--accent)}
+.reading article h4{font-size:1rem;margin:0}
+.reading article p code,.example-steps code{background:var(--soft);padding:.1em .25em;border-radius:4px}
+.example-steps{padding-inline-start:1.5em;line-height:1.7}
+.example-steps li{margin:.55em 0;padding-inline-start:.25em}
+.example-steps li::marker{color:var(--accent);font-weight:700}
+.lesson-depth{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:20px}
+.lesson-depth h3{margin-top:18px}
+.lesson-takeaways{border-top:1px solid var(--line);margin-top:22px}
