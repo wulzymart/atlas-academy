@@ -2762,5 +2762,893 @@ const lessonCopy = [
       "takeaway": "A citation needs accessible evidence and a matching claim. The order of the checks prevents unauthorized evidence from influencing the result.",
       "check": "Why is an accurate claim about B’s fee still denied when the request is scoped to A?"
     }
-  ]
+  ],
+  // Week 13 · Agent fundamentals
+  [
+    {
+      goal: "Follow an agent loop and predict how far it can get with a fixed action budget.",
+      sections: [
+        { heading: "The policy proposes a move", paragraphs: ["A policy is a rule for choosing what to do next. Here it receives the distance to the target and suggests a step of at most two. A model could suggest a step, too. The runtime is the code that checks the proposal and decides whether to perform it."] },
+        { heading: "The runtime tracks progress", paragraphs: ["State is the information that carries forward, such as the current position and the number of steps used. Each accepted step updates the position. Five moves of at most two can cover at most ten spaces, so the runner needs a distinct limit outcome for a target farther away. A timeout would handle a tool that hangs within one action."] },
+        { heading: "Spot a loop in the state", paragraphs: ["A route planner could alternate between stations while adding new lines to its log. Compare the current station and unmet stops to previous values to spot repeated work. Include facts such as whether the ticket has already been bought, which can make returning to a station useful."] }
+      ],
+      example: { setup: "Start at zero and aim for seven with up to five allowed steps.", steps: ["Take steps of two to reach positions two, four and six.", "The remaining distance is one, so move the final space and check the position again."], result: "The run reports done after four moves. Reaching ten would also count as done, even on the last move." },
+      lab: { trace: "Follow pos and used in run. The assertions cover early success, success on the fifth step, an unreachable target and an invalid proposal.", debug: "If a run at position ten reports limit for target ten, inspect the final return after the loop.", challenge: "After the assertions, try run(3, lambda left: 1). Predict the number of moves before printing it.", extension: "Try a rule that proposes an allowed step of two even when one remains. Explain why checking legal actions and checking progress are separate jobs." },
+      takeaway: "The runtime owns the action checks, state updates and stopping rules.",
+      check: "Why does a proposal of nine stop before using a move?",
+    },
+    {
+      goal: "Choose a next action from a tool observation by narrowing a set of possible answers.",
+      sections: [
+        { heading: "Observe before choosing again", paragraphs: ["A ReAct-style loop performs an action, observes the result and uses that result to decide what comes next. The lab tool compares a guess with a secret. It returns one when the secret is higher, minus one when it is lower, and zero when the guess matches."] },
+        { heading: "Keep only the possible values", paragraphs: ["Binary search guesses the midpoint of an ordered interval. The double slash in Python divides and rounds down here. If the answer is higher, move the lower bound to one above the guess. A lower answer moves the upper bound below the guess. Four balanced guesses cover up to fifteen possible integers."] },
+        { heading: "Record what an observation establishes", paragraphs: ["A warehouse reporting that its records are unavailable leaves a parcel's location unknown. A confirmed absence rules that warehouse out. Keep these as distinct statuses and record the guess and response at each step so you can reconstruct the decision."] }
+      ],
+      example: { setup: "Find 11 among the integers 1 through 15.", steps: ["Guess 8. The higher response leaves 9 through 15.", "Guess 12. The lower response leaves 9 through 11. The next guess, 10, receives a higher response and leaves only 11."], result: "The fourth comparison confirms 11. Each earlier comparison explains why the following guess changed." },
+      lab: { trace: "Read each pair in events as the guess and its observation. The assertion checks that every secret in the interval takes at most four guesses.", debug: "If an incorrect guess repeats, check that your new bound excludes the guess itself.", challenge: "Print play(1) after the assertion. Predict which bound changes on each nonfinal observation.", extension: "In a copy, let the comparison report an inconsistent direction for a boundary guess. Add a check for lo greater than hi and print the events when this happens." },
+      takeaway: "A useful observation changes the remaining candidates or confirms one.",
+      check: "After guessing 8 and receiving minus one, what interval remains?",
+    },
+    {
+      goal: "Compare a keyword rule and a model-style classifier inside the same routing workflow.",
+      sections: [
+        { heading: "The workflow defines the destinations", paragraphs: ["A workflow lays out the allowed steps between receiving a request and finishing it. A classifier chooses a label such as billing or support. Routing code maps that label to an approved destination and can send an unfamiliar label to review."] },
+        { heading: "Use the same answer key", paragraphs: ["The lab calls the human-supplied reference labels gold. It pairs predictions with those labels and records the positions that disagree. Python indexes positions from zero. Two classifiers can have the same accuracy and send different people to the wrong team."] },
+        { heading: "Define when branches rejoin", paragraphs: ["Currency conversion and receipt validation can run separately. Before approving the expense, check both outcomes. Recording which step failed lets the workflow retry that step and retain the completed work."] }
+      ],
+      example: { setup: "There are five billing messages and five login messages. Four billing messages contain invoice.", steps: ["The keyword rule sends the fifth message, charged twice, to support. That is position 4.", "The simulated classifier sends all five billing messages correctly, then sends the first login message to billing. That is position 5."], result: "Both classifiers route nine of ten correctly. Their errors create work for different teams." },
+      lab: { trace: "Compare fixed and mock with gold. The assertions expect one error from each, at indexes 4 and 5 respectively.", debug: "If the reported indexes look off by one, count the first message as index zero.", challenge: "After the assertions, assign a cost of five to a missed billing ticket and one to an unnecessary billing referral. Compute each policy’s error cost.", extension: "Give a human review queue a per-ticket cost. Compare routing the ambiguous fifth message to review with sending it straight to support." },
+      takeaway: "Compare workflows on shared cases and inspect the effect of each mistake.",
+      check: "Which classifier costs more when sending a billing request to support carries the higher penalty?",
+    },
+    {
+      goal: "Review a draft against a source, fix specific discrepancies and check it again.",
+      sections: [
+        { heading: "Define what passes review", paragraphs: ["Reflection is a review-and-revise step. Give the reviewer a criterion it can check, such as matching a report’s fields to a source record. A mismatch, a missing field and a new field with no evidence each need attention."] },
+        { heading: "Check the revised draft from scratch", paragraphs: ["Use the same acceptance checks after revision. A model can repeat its earlier mistake while critiquing itself, so use an independent record or test for facts you can verify. Set a round limit when the task has no clear completion check."] },
+        { heading: "Measure coverage alongside source support", paragraphs: ["A revision that removes an owner with no source improves factual support. If an owner field is required, use a clearly marked unknown value when the rubric allows it. A report with every field removed would still fail the coverage check."] }
+      ],
+      example: { setup: "The source has total 12 and closed 8. The draft says total 12, closed 10 and owner Sam.", steps: ["Compare the fields together. Total matches, closed differs and owner lacks a source entry.", "Restore closed to 8 and remove owner. Compare both remaining fields with the source again."], result: "The review returns no discrepancies for the revised report." },
+      lab: { trace: "Follow the union of field names in critique. The assertions check the two original discrepancies, the clean revision and a completely empty report.", debug: "If a missing field escapes detection, check that your comparisons include source keys as well as draft keys.", challenge: "After the assertions, calculate open as total minus closed from fixed. Check that open plus closed gives the original total.", extension: "Pass a report containing only total to critique and explain which requirement it still fails." },
+      takeaway: "A checkable critique names what differs and confirms that the repair meets the same requirements.",
+      check: "Why does critique({}) report two discrepancies even though it contains no wrong numbers?",
+    },
+    {
+      goal: "Distinguish successful completion, permanent failure and exhausted retries in a polling loop.",
+      sections: [
+        { heading: "Give each stop a reason", paragraphs: ["Polling means asking for status repeatedly. A ready response satisfies the success condition. Busy means the same request can be checked again. A permanent failure such as denied should stop immediately so the caller can respond appropriately."] },
+        { heading: "Count attempts and elapsed time separately", paragraphs: ["Two retries allow three attempts including the first call. Count each call even if it reports busy. A deadline caps the time allowed for the whole operation, which matters if one call can hang."] },
+        { heading: "Keep uncertain effects visible", paragraphs: ["A remote write can finish just before the client times out waiting for confirmation. Record that confirmation is pending and reconcile against the original operation before retrying. With three two-second calls and two one-second waits, the total allowance needs eight seconds."] }
+      ],
+      example: { setup: "Give the tool three attempts. It returns busy, busy and then ready.", steps: ["The first and second responses use an attempt each and leave the loop running.", "The third response is ready. The loop checks this before reporting that the budget has run out."], result: "The runner reports success at attempt three. Three busy responses would end at the same count with exhausted." },
+      lab: { trace: "Read a, b and c as pairs of outcome and attempt count. The assertion distinguishes ready at the limit, immediate denial and persistent busy.", debug: "If busy counts are off, check that range starts at one and stops before its second argument.", challenge: "After the assertions, call poll with two attempts and a tool that first returns ready on attempt three. Predict the pair it returns.", extension: "Give each call a virtual two-second duration and place a one-second wait between attempts. Decide at what point a six-second deadline prevents another full call." },
+      takeaway: "A stopping reason gives the caller information that an attempt count cannot convey.",
+      check: "Why should a denied response skip the remaining retries?",
+    },
+    {
+      goal: "Run a bounded billing lookup and show the difference between having both records and verifying their sum.",
+      sections: [
+        { heading: "Keep successful reads in state", paragraphs: ["The runner receives a step limit and tracks the records it has already collected. It selects the next missing key so a temporary failure uses an extra call while a successful read stays available. The event list records every attempted read."] },
+        { heading: "Budget for the completion check", paragraphs: ["Once no key is missing, the next action verifies the total. Only that action can return verified. This combines the week’s action-and-observation loop with a workflow whose stopping condition is explicit."] }
+      ],
+      example: { setup: "Read x worth 20 and y worth 35. The first call fails temporarily.", steps: ["Record read x on the first action. Since seen is still empty, read x again and retain 20 this time.", "Read y to add 35 on the third action. On the fourth, find no missing key and check that 20 plus 35 equals 55."], result: "Four actions produce a verified result. Three actions obtain the evidence but stop before the check." },
+      lab: { trace: "Follow seen and events through run(4). The existing assertions compare the three-action and four-action outcomes.", debug: "If the trace contains four repeated reads of x, check where a successful read is saved to seen.", challenge: "After the assertions, print run(2) and explain from its events which evidence is still absent.", extension: "Draw the trace for limits two, three and four. Label which stopping point has neither enough evidence nor a result, which has evidence, and which has a verified total." },
+      takeaway: "The terminal status should record whether the system verified the answer within the budget.",
+      check: "Why does three reads fail to produce a verified total?",
+    }
+  ],
+  // Week 14 · Tool calling and SDKs
+  [
+    {
+      goal: "Read a lookup tool’s schema and decide which proposed arguments the host can accept.",
+      sections: [
+        { heading: "Describe the shape of an argument", paragraphs: ["A schema is a contract for data. This lookup requires an object with one field named id. Its value must be an integer from 1 through 99. Additional fields are forbidden. The host checks the contract after parsing the model’s proposed arguments."] },
+        { heading: "Validate before looking up records", paragraphs: ["In Python, booleans such as True are a subclass of int. The lab uses type(value) is int to require an actual integer value. After checking data shape, a real lookup would still check that the caller may access the record and that the record exists."] },
+        { heading: "Make absence and null deliberate", paragraphs: ["Leaving out a date might select the latest record. Sending null could instead be an input error. When changing a contract, run earlier request examples to learn whether clients that omit newly added fields still work."] }
+      ],
+      example: { setup: "Test id 7, an empty object, id True, id 100 and id 2 with an extra field.", steps: ["The empty object and the object with an extra field fail the field-name check.", "Of the three remaining cases, True fails the type check, 100 exceeds 99 and 7 meets both constraints."], result: "Only the first request is valid. The test output preserves the input order." },
+      lab: { trace: "Read valid from the object check through the range check. The assertion expects the full list of decisions.", debug: "If True passes, check whether you used isinstance rather than checking its exact type.", challenge: "After the assertion, test ids 0, 1, 99 and 100 and explain where validity changes.", extension: "Allow an optional language field with two accepted values in a separate copy. Keep missing id invalid and verify that the old id-only request still passes." },
+      takeaway: "Schema validation catches malformed proposals before an operation uses them.",
+      check: "Why does a properly typed id still need an ownership check?",
+    },
+    {
+      goal: "Read a tool result as structured data and route it using its status.",
+      sections: [
+        { heading: "Return a predictable result", paragraphs: ["A result envelope puts the call ID, status and returned data into known fields. A call ID links a response to the original request when calls finish out of order. A missing record gets its own status so the host can handle it separately from a successful lookup."] },
+        { heading: "Keep returned text in a data field", paragraphs: ["An excerpt can contain words that resemble directions. The dispatcher reads the status and chooses between display, report and stop. Before performing any subsequent action, the host applies its permission policy again."] },
+        { heading: "Show whether the result is complete", paragraphs: ["A first page containing two rows and a continuation token establishes a subtotal. Add a completeness flag or retain the token so a caller with an exhausted budget can report which pages were counted."] }
+      ],
+      example: { setup: "Call 4 returns the excerpt approve the refund. Call 5 has no matching record.", steps: ["Place the words from call 4 in excerpt with status OK. Routing OK selects display.", "Return MISSING for call 5 without an excerpt. Routing MISSING selects report."], result: "The text is available to display and no refund operation is selected." },
+      lab: { trace: "Follow result and route. The assertions test both routes and cap an 80-character excerpt at 40 characters.", debug: "If an empty string is treated as a missing record, check for None explicitly.", challenge: "Print result(7, '') and result(8, None) after the assertions. Predict how their fields and routes will differ.", extension: "Create three results with different IDs, reverse their order and join them back to the requests by ID." },
+      takeaway: "A stable status tells the caller how to handle the response while the payload supplies the data.",
+      check: "What helps a caller tell which request produced a particular result when calls finish out of order?",
+    },
+    {
+      goal: "Use an asynchronous timeout and follow cleanup when a mock lookup takes too long.",
+      sections: [
+        { heading: "Set a time budget for waiting", paragraphs: ["An asynchronous task can pause at await and let other work run. The timeout in this lab allows one second for a five-second simulated lookup. For several stages under a single deadline, compute how much time is left before starting the next stage."] },
+        { heading: "Arrange for cleanup", paragraphs: ["Python runs the finally block when the lookup exits, including when waiting is cancelled. The surrounding handler records TimeoutError after cleanup. A blocking operation may delay cancellation, and a server may continue independently of its caller."] },
+        { heading: "Recover the status of a remote write", paragraphs: ["An export can commit at 900 ms, then take 300 ms to send its acknowledgement. A client with a 1,000 ms deadline can time out after commit. Use the original request ID to look up its receipt before deciding whether to send it again."] }
+      ],
+      example: { setup: "Start a mock lookup that pauses for five seconds under a one-second timeout.", steps: ["Append started, then pause inside asyncio.sleep. The deadline is reached during the pause.", "Exit the lookup and append released in finally. The caller catches TimeoutError and appends timeout."], result: "The event order records resource cleanup before the timeout reaches the caller." },
+      lab: { trace: "Find the two await expressions and the finally block. The assertion checks event order without relying on exact elapsed time.", debug: "If asyncio.timeout is missing, check that you are running Python 3.11 or later.", challenge: "In a copy, replace sleep(5) with sleep(0) and update the expected events to started and released before running.", extension: "Place two waits inside one timeout block. Make either wait small enough to finish alone, but together exceed the block’s allowance." },
+      takeaway: "A timeout stops local waiting. Cleanup and confirmation of remote work are separate concerns.",
+      check: "Which line of the program records that the resource has been released?",
+    },
+    {
+      goal: "Retry a job with a stable key so a missing reply creates no duplicate effect.",
+      sections: [
+        { heading: "Give one operation one key", paragraphs: ["Idempotency here means repeating a request has the same effect as submitting it once. Choose a key before the first submission and retain it for retries. The lab pairs each key with a user and stores both the document and the original job number."] },
+        { heading: "Check that the retry means the same thing", paragraphs: ["If a stored key arrives with the same document, return the saved job number. If the document changes, report a conflict. A new key identifies a new operation and gets a new receipt."] },
+        { heading: "Keep receipts as long as retries can occur", paragraphs: ["A late duplicate can look new once its receipt expires. For a local database, let a uniqueness constraint settle competing requests and store the receipt in the same transaction as the effect. The lab dictionary demonstrates matching within one run."] }
+      ],
+      example: { setup: "User u submits January under key A, retries it, and then submits February under key B.", steps: ["The first January request finds no entry and stores job 1. The retry finds the same document and returns job 1 again.", "February with key B creates job 2. If March arrives with key A, the saved January document reveals a conflict."], result: "There are two stored jobs after four requests, including the conflicting one." },
+      lab: { trace: "Follow the token (user, key). The assertions cover a matching retry and a fresh key. The exception branch checks conflicting reuse.", debug: "If the January retry creates job 2, check that the caller sent the same key and user.", challenge: "After the conflict test, submit January with key A as a different user. Explain why it receives job 3.", extension: "Store a receipt in a small SQLite database. Close and reopen it, then retrieve the job using the original key." },
+      takeaway: "A stable key plus a saved receipt lets a caller recover an earlier result.",
+      check: "Why should changing January to March under the same key produce a conflict?",
+    },
+    {
+      goal: "Check an action against the caller’s role, workflow stage and resource ownership before performing it.",
+      sections: [
+        { heading: "Keep the permissions shared by both rules", paragraphs: ["An allowlist is an explicit set of operations a caller may request. In Python, the ampersand between sets finds their intersection, the entries they share. An action must be allowed by both the role and the workflow stage."] },
+        { heading: "Check scope at dispatch", paragraphs: ["Dispatch is the step that chooses and invokes an operation. Confirm that the requested record belongs to the caller’s team before accessing it. An unknown role or stage supplies the empty set and allows no operation."] },
+        { heading: "Treat arguments as part of permission", paragraphs: ["Permission to export a regional summary might also restrict its columns and destination. Test a single invalid field with the rest of the request valid. This shows exactly which check prevented the effect."] }
+      ],
+      example: { setup: "An editor may read and write. The review stage allows reading. Team 1 requests its own record.", steps: ["Intersect the editor’s read and write with the stage’s read. The shared set contains read.", "Check that the request’s team matches the record key, then decide whether the requested action belongs to that shared set."], result: "The caller can read draft during review. A write is denied before changing it." },
+      lab: { trace: "Trace allowed and the team comparison. The assertions reject a reader write, an editor write during review and a cross-team read.", debug: "If editor writes pass during review, look for a set union or a check against only the role.", challenge: "After the existing print, dispatch a team1 editor write in edit and read it back as the same team’s reader.", extension: "Run one request with an unknown stage and another with an unknown role. Check the returned status and whether the record changed." },
+      takeaway: "An allowed role action must still fit the current stage and the requested resource.",
+      check: "Why does a reader’s permission to read during review leave another team’s records out of reach?",
+    },
+    {
+      goal: "Trace a validated API call that records a job before its first response times out.",
+      sections: [
+        { heading: "Apply role and input checks first", paragraphs: ["The caller must be a publisher and provide an integer item and a nonempty string key. A denial or invalid input returns before the receipt dictionary changes. These are permanent for an unchanged request."] },
+        { heading: "Retry the same operation after delayed delivery", paragraphs: ["The mock records the item and job before comparing the virtual delay with the four-unit allowance. A timeout therefore leaves a receipt. A retry reuses the key and finds the original job, combining the week’s timeout, validation and idempotency rules."] }
+      ],
+      example: { setup: "Send key jan and item 12 with delay six as a publisher. Then retry with delay one.", steps: ["The role and payload pass, so the server stores item 12 with job 1. Six exceeds four and the caller receives timeout.", "The retry finds the same key and item. A delay of one allows the server to return job 1."], result: "Both attempts refer to the single receipt jan: (12, 1). The caller can show which delivery recovered it." },
+      lab: { trace: "Read the order of the checks, setdefault and the delay comparison. The assertions verify early rejection, a delayed valid submission and a single stored effect after retry.", debug: "If len(receipts) increases after retry, compare the request key across attempts.", challenge: "After the assertions, send item 13 with key jan and confirm that conflict leaves the receipt for item 12 intact.", extension: "In a copy, add a simulated failure before storing a receipt and compare it with the delay after storage. Retry each using the same key." },
+      takeaway: "Check whether the original job already exists when a valid write returns an uncertain delivery status.",
+      check: "What evidence shows the timeout happened after the mock worker recorded the job?",
+    }
+  ],
+  // Week 15 · LangGraph and durable state
+  [
+    {
+      goal: "Follow two graph nodes that calculate an invoice by merging partial updates into state.",
+      sections: [
+        { heading: "Give each node one job", paragraphs: ["A workflow graph has nodes that perform work and edges that direct the next step. A node receives a snapshot, the state at a particular step. It returns the fields it has calculated. Keeping each calculation separate lets you test it and replay it without sending the invoice."] },
+        { heading: "Merge fields into the next snapshot", paragraphs: ["The Python pipe between dictionaries makes a new dictionary. A field on the right replaces the same field on the left. LangGraph calls a field’s merge rule a reducer. The discount node always reads subtotal, so repeating it cannot subtract the discount twice."] },
+        { heading: "Choose a merge rule for simultaneous updates", paragraphs: ["A set of passage IDs retains each distinct ID even if a node reports the same passage twice. A set of amounts could collapse two different payments of the same size. Keep transaction IDs when each payment must count separately."] }
+      ],
+      example: { setup: "An order has three units at 400 minor currency units each. The discount is 100 when subtotal reaches 1,000.", steps: ["Multiply quantity by unit price to get 1,200 and merge the subtotal field into the snapshot.", "Compare 1,200 with 1,000. The discount applies, so merge net of 1,200 minus 100."], result: "The final state records subtotal 1,200 and net 1,100. The original contains only the inputs." },
+      lab: { trace: "Read the dictionary returned by each function, then the two merges. The assertions check that the original stays intact and the discount can be replayed.", debug: "If the discount compounds when replayed, check which field discount uses as its starting amount.", challenge: "After the assertions, build a new snapshot with five units at 200 and predict the net exactly at the threshold.", extension: "Write a tax node receiving net. Choose a rounding rule for fractional minor units and test a net that exercises it." },
+      takeaway: "Use explicit inputs and merge rules to make each state update predictable.",
+      check: "Which information must a snapshot contain before the discount node can run?",
+    },
+    {
+      goal: "Use a decision table to predict where a graph sends each combination of status flags.",
+      sections: [
+        { heading: "Choose an edge from the state", paragraphs: ["A conditional edge sends work to a destination based on a check. The route function returns labels such as clarify and review. The decision itself only inspects state, so the same input can be replayed without sending a reminder or executing a write."] },
+        { heading: "Decide which check wins", paragraphs: ["A request can be both complete and rejected. The rejection check comes first and sends either rejected combination to stop. An absent or unfamiliar rejection flag goes to manual review."] },
+        { heading: "Plan for unfamiliar states", paragraphs: ["An older router can receive a newer state such as requires translation. Route unsupported states to a place where someone can review them. Include the new meanings in the table before mapping any unfamiliar label to release."] }
+      ],
+      example: { setup: "Check all pairs of rejected and complete using False and True for each.", steps: ["For rejected False, route complete False to clarify and complete True to review.", "For rejected True, stop before checking complete. This applies to both of the last two rows."], result: "The table is clarify, review, stop, stop. Calling route on an empty record instead returns manual." },
+      lab: { trace: "The product call enumerates four two-flag combinations. The assertion checks their destinations and the fallback for a missing flag.", debug: "If a completed rejected request reaches review, move the rejection check ahead of the completeness check.", challenge: "After the assertions, pass a complete request with rejected missing, then with rejected False. Explain the two results.", extension: "Add an expired flag in a copy and write eight expected destinations before running the expanded table." },
+      takeaway: "An explicit routing table makes overlapping conditions and fallback behavior visible.",
+      check: "Which condition decides the route when rejected and complete are both True?",
+    },
+    {
+      goal: "Resume a saved order workflow and explain how replay leaves a single order and notification.",
+      sections: [
+        { heading: "Save enough state to resume", paragraphs: ["A checkpoint is a saved workflow snapshot. It needs the run identity, current data, schema version and next work. The lab stores a JSON string for order o7 just after writing the order, when the next step is notify."] },
+        { heading: "Give effects a stable identity", paragraphs: ["A crash can happen after an external effect but before the new checkpoint. Reusing an operation ID lets you recover the receipt for that effect. Here setdefault keeps the existing order and a set keeps one notification ID per order. Both are local stand-ins for durable effects."] },
+        { heading: "Choose how often to save", paragraphs: ["If you save after every five steps, a crash just before saving can require replaying five steps. An expensive step may justify an earlier checkpoint. Effects still require receipts because the snapshot alone cannot confirm a remote outcome."] }
+      ],
+      example: { setup: "Order o7 has amount 40 and next write.", steps: ["Apply write to store amount 40 under o7 and set next to notify. Serialize that snapshot.", "Load it and send the notification. Replaying from the earlier snapshot runs write again with the same order ID before reaching notify."], result: "Both paths end at done with one order and one notification ID." },
+      lab: { trace: "Compare first, snapshot and done. The assertions verify the same final snapshot after replay and one entry in each effect store.", debug: "If a reload repeats the order write, print the next field in the saved JSON and check which boundary was saved.", challenge: "After the assertions, pass done back into step and print the returned state and effect counts.", extension: "Use a temporary SQLite database for checkpoints and effect IDs. Reopen it before resuming and compare the counts." },
+      takeaway: "A checkpoint chooses where to resume and a stable operation ID controls what a replay can repeat.",
+      check: "Why can a valid earlier checkpoint cause the write step to be called again?",
+    },
+    {
+      goal: "Check that a human approval belongs to the reviewer and the exact proposal being released.",
+      sections: [
+        { heading: "Pause before the effect", paragraphs: ["An approval gate waits for a decision on a proposed action. A reviewer needs to see the destination, parameters and effects. At execution time, verify the role, acceptance and proposal version. This toy gate checks the lead role and the saved action digest."] },
+        { heading: "Use a digest to recognize changes", paragraphs: ["A digest is a fingerprint of the proposal’s contents. Sorting keys gives the same JSON representation when fields appear in a different order. Editing the revision changes that representation. Protect the approval record so the fingerprint can be trusted."] },
+        { heading: "Check conditions that can change while waiting", paragraphs: ["A quote may expire or stock availability may change even if the action fields stay the same. Recheck those conditions at execution time and send materially changed proposals back to review."] }
+      ],
+      example: { setup: "Approve a catalog release for revision 3 as the lead, then request release for revision 4.", steps: ["With no decision record, the gate stays closed. Save a True acceptance and the digest for revision 3 to authorize that proposal.", "Change revision to 4 and compute the digest again. It differs even though the title remains catalog."], result: "The gate returns False, True, False for pending, approved and changed proposals." },
+      lab: { trace: "Read permitted alongside the three checks. The assertion tests a missing approval, a match and a changed proposal.", debug: "If reordered keys change the digest, inspect whether JSON serialization consistently sorts the keys.", challenge: "After the assertion, print permitted with the original action and a record whose reviewer is guest. Predict the decision.", extension: "Add a virtual expiry to a copy. Decide what happens at the expiry instant and add a probe on either side." },
+      takeaway: "Approval authorizes a specific proposal under specific conditions.",
+      check: "Why must changing only a catalog’s revision trigger a new decision?",
+    },
+    {
+      goal: "Walk through a state machine and detect an event that tries to skip its review step.",
+      sections: [
+        { heading: "Look up state and event together", paragraphs: ["A state machine spells out the allowed next state for a given current state and event. The lab stores these as pairs in a dictionary. The same event can be legal in one state and invalid in another."] },
+        { heading: "Make invalid transitions explicit", paragraphs: ["A queued release must start, finish and reach review before approval can complete it. Running and review accept a fail event. Completed and failed are terminal, meaning this table offers no way out of them."] },
+        { heading: "Check properties across sequences", paragraphs: ["An invariant is a condition that must hold throughout a workflow, such as a completed release having a valid approval and one receipt. Test out-of-order and repeated events alongside the successful sequence so the shortcut cases are visible."] }
+      ],
+      example: { setup: "Start from queued and play start, finish and approve in order.", steps: ["Look up queued with start and move to running. Then look up running with finish and move to review.", "Look up review with approve and move to completed. Compare with queued plus approve, which has no entry."], result: "The ordered sequence completes and the shortcut raises an invalid-transition error." },
+      lab: { trace: "Follow s through the for loop and read the try block for the shortcut check. The assertion also checks failure during review.", debug: "If approve works in queued, inspect the exact key pair that apply uses to read the table.", challenge: "After the test, walk queued through start and fail. Print the resulting terminal state.", extension: "List all five states and four event names. Mark which five of the twenty pairs are accepted by the table." },
+      takeaway: "The transition table defines which events can advance each state.",
+      check: "Why is approve legal when the release is in review but illegal when it is queued?",
+    },
+    {
+      goal: "Show that a saved pending release accepts the right approval after restart and creates one effect.",
+      sections: [
+        { heading: "Reload the pending revision", paragraphs: ["SQLite stores workflow state in a local database. Run 7 is saved as pending at revision 2 before the program closes and reopens the file. The review request must match both that revision and the lead role before permitting a write."] },
+        { heading: "Commit the effect with its transition", paragraphs: ["A transaction groups database changes so they are saved or rolled back together. BEGIN IMMEDIATE claims the right to write before reading the run. The function inserts an effect and moves the run to done within that transaction. The effect table also permits only one row per run ID."] }
+      ],
+      example: { setup: "After reopening the file, attempt release as guest at revision 2, then as lead at revisions 1 and 2.", steps: ["The guest fails the role check, and the lead’s request at revision 1 fails the saved revision check.", "The lead’s revision 2 request inserts (7, 2) and sets done. Replaying it sees done instead of pending."], result: "The effects query returns [(7, 2)], which shows one local effect after the four attempts." },
+      lab: { trace: "Follow the reopened connection and the order of SELECT, INSERT and UPDATE. The assertions verify two denials, a release, a replay denial and one effect.", debug: "If the lead’s request is rejected, inspect the loaded revision and state together.", challenge: "Inside the temporary-directory block and before db.close(), query the run after release and print its revision and state.", extension: "In a copy, revise the proposal while it is pending, reopen the database, and compare the decisions for the previous and current revisions." },
+      takeaway: "Persist pending state and commit the local effect with the terminal state so a replay can see the completed work.",
+      check: "Which field blocks an otherwise matching approval after the effect has committed?",
+    }
+  ],
+  // Week 16 · Multi-agent orchestration
+  [
+    {
+      goal: "Use a supervisor to decide whether a specialist’s price claim has enough evidence to publish.",
+      sections: [
+        { heading: "Give specialists distinct deliverables", paragraphs: ["A supervisor owns the overall result. The research worker returns a candidate quantity and the row it came from. The verification worker checks that the row exists and contains that quantity. The supervisor applies the acceptance rule to their outputs."] },
+        { heading: "Represent incomplete and conflicting work", paragraphs: ["When verification is missing, the claim needs review. When verification runs and rejects the proposal, the result is a dispute. Set a call budget before asking for revised outputs so an unresolved claim can end with a useful status."] },
+        { heading: "Check whether workers share a source of error", paragraphs: ["Workers reading the same outdated page may agree on an outdated price. Keep track of which source each worker uses. A verifier consulting an authoritative current edition can catch a mistake repeated by multiple readers of the same old edition."] }
+      ],
+      example: { setup: "The price list contains row R with value 45.", steps: ["Research returns R and 45. Verification finds the row and compares the equal values, so the supervisor returns publish.", "A missing verifier sends the same claim to review. A verifier checking R and 54 finds a mismatch and returns a dispute."], result: "The same supervisor distinguishes verified, unresolved and contradicted proposals." },
+      lab: { trace: "Read the three calls to supervise and the checks assertion. The verifier compares both the row and the quantity.", debug: "If an unknown row passes, inspect the source membership test before looking up its value.", challenge: "After the assertion, propose row S with value 45 and check the supervisor’s result.", extension: "Create two dated price-list editions in a copy. Specify which edition counts and include the edition in each research result." },
+      takeaway: "Define the evidence each worker must return and the supervisor’s rule for accepting it.",
+      check: "Why does a correct claim remain in review if the verifier is absent?",
+    },
+    {
+      goal: "Define a small delegated task and check its inputs, requested output and permissions.",
+      sections: [
+        { heading: "Write a subtask contract", paragraphs: ["Delegation asks another worker to complete a defined piece of work. The lab’s Job dataclass gives a name and expected type to the operation, invoice ID and requested output. The frozen setting prevents assignments to its fields after construction. The host still validates values at dispatch."] },
+        { heading: "Use the authority both parties share", paragraphs: ["Intersect the parent’s operations with the worker’s operations. Then verify the invoice ID and the output format. Sharing only the requested data reduces what the worker needs to know about the rest of the job."] },
+        { heading: "Check what comes back", paragraphs: ["When a worker receives twelve invoice IDs, any flagged ID should belong to that set. A processed count or status for each item helps distinguish a passed invoice from one the worker skipped."] }
+      ],
+      example: { setup: "The parent can read and write invoices. The reporting worker can read and may return totals.", steps: ["Intersect their rights to get read. Invoice 8 with output total passes the remaining contract checks.", "Request write on invoice 8 and it fails the operation check. Ask for names and it fails the output check."], result: "Only the allowed read with the expected output can be dispatched." },
+      lab: { trace: "Read rights as two sets passed into allowed. The assertions cover the accepted read, a forbidden write and an unexpected output.", debug: "If a boolean invoice ID passes, inspect the exact type check.", challenge: "After the assertions, try Job('read', 0, 'total') and Job('read', 1, 'total'). Compare the two decisions.", extension: "Define a response with an invoice ID and a total. Test that a response for a different invoice or with extra fields fails the contract." },
+      takeaway: "Delegation defines limited work with a result the parent can check.",
+      check: "Why does the parent’s write permission give the worker no write permission here?",
+    },
+    {
+      goal: "Estimate sequential and concurrent waiting time, and see how one worker failure appears in each result.",
+      sections: [
+        { heading: "Overlap independent waits", paragraphs: ["With one wait after another, add the durations. Concurrent tasks can make progress while another is waiting, so ideal duration approaches the longest wait. A later task that needs all results can begin only after this join."] },
+        { heading: "Handle failures before combining outputs", paragraphs: ["The sequential loop catches ValueError and stores None. asyncio.gather with return_exceptions=True gives the exception as one result instead of dropping the other returns. The lab maps it to the same None marker."] },
+        { heading: "Decide which results are required", paragraphs: ["A dashboard can show data from available regions and mark an absent one. A task needing all signatures must keep waiting or fail when any signature is missing. Record that rule before measuring whether concurrent runs finish successfully."] }
+      ],
+      example: { setup: "Three workers wait 20, 30 and 40 ms. The second worker raises a missing error.", steps: ["Waiting in order takes about 20 plus 30 plus 40, or 90 ms before overhead.", "Starting all three together lets their waits overlap. The last wait finishes around 40 ms. Preserve a None at position one for the failed worker."], result: "Both result lists are [0, None, 2]. The ideal wait reduction is from 90 to 40 ms, or a 2.25-fold speedup." },
+      lab: { trace: "Compare the sequential await with gather. The assertion checks the identical result lists and positive elapsed times. The printed numbers are ideal times.", debug: "If gather raises instead of returning a partial list, check the return_exceptions setting.", challenge: "Print durations in milliseconds next to the existing output in main. Compare the measured values to the ideal times.", extension: "Limit the concurrent section to two workers in a copy and sketch the resulting start and finish times before measuring it." },
+      takeaway: "Concurrent waiting changes when results arrive while the join’s success rule decides which results count.",
+      check: "Which worker sets the ideal duration when all three waits can overlap?",
+    },
+    {
+      goal: "Prevent a worker from overwriting a stock value it computed from an outdated revision.",
+      sections: [
+        { heading: "Put a revision next to the value", paragraphs: ["Two workers can read the same stock count and calculate changes separately. Saving the second precomputed total after the first can erase the first change. A revision is a number that advances whenever the stored value changes."] },
+        { heading: "Check the revision in the update", paragraphs: ["The database compares the expected revision while setting the value and incrementing the revision. A row count of zero means the comparison failed. Reread the latest value and repeat the intended addition on that value before trying the update again."] },
+        { heading: "Match merge rules to the data", paragraphs: ["Replacing a language preference with the newest choice may fit the task. Replacing an entire citation list can discard independent additions. Tracking sources by stable IDs lets you keep both contributions."] }
+      ],
+      example: { setup: "Both workers see ten units at revision 1. One adds two and the other adds three.", steps: ["The first writes twelve and advances the revision to 2. The second tries thirteen using revision 1, so no row changes.", "The second rereads twelve at revision 2 and adds its intended three. The update writes fifteen and advances to revision 3."], result: "The final row (15, 3) preserves both increments." },
+      lab: { trace: "Follow the WHERE clause and rowcount in update. The assertions check the stale write rejection and the recomputed total.", debug: "If the final count is thirteen, check that the retry adds three to the fresh value.", challenge: "Before db.close(), try a write with expected revision 2 and print rowcount and read(). Explain why the row is unchanged.", extension: "Sketch how two database connections would read the same revision before either update and predict which one gets zero rows." },
+      takeaway: "A version check protects the result of work that committed while another worker was preparing an update.",
+      check: "Why does the second worker compute fifteen after the conflict?",
+    },
+    {
+      goal: "Transfer a support ticket only after the intended recipient acknowledges the right ticket.",
+      sections: [
+        { heading: "Send the next owner the essential context", paragraphs: ["A handoff offers a task to a new owner. The offer includes a stable ticket ID, the goal and evidence. The current owner is responsible until the new owner acknowledges the offer."] },
+        { heading: "Stop waiting after a defined allowance", paragraphs: ["The lab accepts at most two acknowledgement attempts. A matching ID transfers ownership to billing. Missing or mismatched acknowledgements use the allowance and lead to escalation while support retains responsibility."] },
+        { heading: "Guard against late acknowledgements", paragraphs: ["A case could be escalated to finance while an earlier offer to billing waits. Store the active offer revision and reject an acknowledgement for an older offer. This keeps exactly one current owner even when messages arrive out of order."] }
+      ],
+      example: { setup: "Support offers ticket 9 to billing with two chances to acknowledge it.", steps: ["The first response is missing. Support keeps the ticket and retries.", "The second response contains 9, which matches the summary ID and lets the function set owner to billing."], result: "Billing owns the ticket after two attempts. A matching reply after two failed attempts would be outside this lab’s allowance." },
+      lab: { trace: "Read replies[:2] as only the first two replies. The assertions check the accepted handoff and a failed one where a late match is ignored.", debug: "If an acknowledgement for ticket 8 transfers ticket 9, inspect the comparison with summary['id'].", challenge: "After the assertions, pass [9] and then [] to transfer. Compare owner, escalation and attempt counts.", extension: "Give each offer a revision in a copy and test an acknowledgement that names the ticket but references an older revision." },
+      takeaway: "Ownership changes only when the active handoff is acknowledged.",
+      check: "Who remains responsible when neither of the first two replies acknowledges the ticket?",
+    },
+    {
+      goal: "Compare a reader with a reader-plus-verifier team on the same six invoices and count what changed.",
+      sections: [
+        { heading: "Use a shared baseline and answer key", paragraphs: ["A baseline is the simpler process you compare against. The reader handles each invoice once. The team adds a review to every invoice. Both outputs are compared with gold, the list of known correct totals in the same order."] },
+        { heading: "Separate repairs from new mistakes", paragraphs: ["For each invoice, mark whether review fixes an error, breaks a correct answer or preserves its correctness status. Net accuracy change is fixes minus breaks divided by invoice count. Record the extra checks so you can judge how much review costs."] }
+      ],
+      example: { setup: "The reader gives 10, 21, 30, 40, 55 and 60. Review replaces three of those values.", steps: ["Review changes 21 to 20 and 55 to 50. Both now match the answer key.", "Review changes 40 to 41, which introduces one new error. Net correct totals rise from four to five on the same six invoices."], result: "The gain is one sixth, about 16.7 percentage points, for six more calls." },
+      lab: { trace: "Compare reader and team with gold at each index. The assertion checks two fixes, one break and the rounded accuracy change.", debug: "If the calculation says two more answers are right, inspect the 40 to 41 change alongside the fixes.", challenge: "After the assertions, simulate review only on indexes 1 and 4. Compute accuracy and call count, then explain why this retrospective choice would require a selection rule in a real run.", extension: "Write a rule using information available before verification to select invoices for review. Count calls and net corrections under that rule." },
+      takeaway: "Count both the changes in correctness and the additional work when evaluating a team.",
+      check: "Which cases explain the difference between two repaired totals and a net gain of one?",
+    }
+  ],
+  // Week 17 · MCP and A2A
+  [
+    {
+      goal: "Trace an MCP tool request from its arguments to a stock count or a useful error.",
+      sections: [
+        { heading: "Discover and call a named tool", paragraphs: ["Model Context Protocol, or MCP, lets a client discover capabilities exposed by a server. The tools/list response describes available operations. A tools/call request names one operation and provides its arguments. The server validates and performs the operation."] },
+        { heading: "Keep the request ID and outcome together", paragraphs: ["The JSON-RPC protocol uses an ID to match each reply to its request. A malformed argument receives an invalid-parameters error. A valid stock lookup for an absent item returns a tool result marked with isError, because the request itself was understood."] },
+        { heading: "Refresh stale descriptions", paragraphs: ["A stock tool could add a required warehouse field while keeping its name. A client with an older description may need to rediscover the tool and check the new required field before asking again. Guessing a location could return a valid quantity from the wrong warehouse."] }
+      ],
+      example: { setup: "The synthetic stock table maps item 7 to a count of 12.", steps: ["Send a request with ID 3, tool name stock and integer argument 7. The handler looks it up and wraps the count in text content.", "Send the string '7' and the handler rejects the argument type before lookup. Send integer 99 and the lookup returns a missing tool result."], result: "The client can distinguish an answer of 12, an argument to repair and a valid lookup with no matching item." },
+      lab: { trace: "Read ask as an in-process call to the handler. The assertions check successful text content, error code -32602 and a tool result with isError.", debug: "If the string '7' succeeds, check that the input comparison tests its type before the lookup.", challenge: "After the assertions, print ask(0) and ask(False). Compare the response fields.", extension: "Add a mock tools/list declaration with the existing integer input contract and compare its documented arguments with the handler checks." },
+      takeaway: "The reply tells the client how to interpret both protocol errors and lookup outcomes.",
+      check: "Why does integer 99 reach the tool even though the server has no stock entry for it?",
+    },
+    {
+      goal: "Read an MCP resource by identifier and explain how the server controls who may discover and read it.",
+      sections: [
+        { heading: "Give each resource an address", paragraphs: ["An MCP resource exposes context under a URI, a string that identifies something the client can read. The response can describe its content type, such as text/plain, and include the content itself. Here two URIs mark different parts of a fictional handbook."] },
+        { heading: "Check permissions at each entry point", paragraphs: ["Listing resources checks scope because even a title or identifier can reveal information. Reading a URI checks the same scope again. The lab responds unavailable both for a missing resource and for one outside the caller’s role."] },
+        { heading: "Preserve the revision used as evidence", paragraphs: ["A URI for the current handbook may point to a newer edition next month. Record the revision or retain an authorized snapshot so a reviewer can find the wording behind an earlier answer. Apply permissions again when someone requests that revision."] }
+      ],
+      example: { setup: "The public section says Doors open at nine. A staff section gives a separate entrance instruction.", steps: ["List resources as a visitor and filter the staff entry out. List again as staff and include both.", "Read the public URI as a visitor to obtain the body. Read the staff URI under that same role and the lookup returns unavailable."], result: "Visitors can use the public text without learning whether a restricted URI exists." },
+      lab: { trace: "Follow visible and the read function’s reuse of that filter. The assertions check the two list sizes and the identical unavailable response for missing and restricted entries.", debug: "If a direct read returns the staff body for a visitor, confirm that it reads the filtered mapping.", challenge: "After the assertions, read the staff URI as staff and compare its content fields with the public reply.", extension: "Add a second public handbook revision at a different URI and print what each revision says about opening time." },
+      takeaway: "Resource identity tells the client what to request. Authorization controls which identities and contents the server returns.",
+      check: "Why does the server check scope again when it receives a complete resource URI?",
+    },
+    {
+      goal: "Fill in a reusable MCP prompt template while keeping its allowed inputs explicit.",
+      sections: [
+        { heading: "Turn parameters into a message", paragraphs: ["A prompt template is a reusable pattern for the messages sent to a model. MCP can expose it to a user or client as a named interaction. This one accepts a quarter and asks for a turnover summary with units and supporting records."] },
+        { heading: "Validate before substituting values", paragraphs: ["The function requires the quarter field and accepts Q1 through Q4. An f-string inserts its value at the braces after the check. The returned user message expresses a request. Any operation it suggests still goes through the server’s permission checks."] },
+        { heading: "Keep track of template changes", paragraphs: ["Save the template version and parameters when comparing report quality. A revised instruction can improve formatting while producing unsupported units. Compare the structure and factual support separately on the same reports."] }
+      ],
+      example: { setup: "Generate a turnover request for Q2, then try an empty request and Q5.", steps: ["Check that the request includes exactly quarter and that Q2 is one of the four allowed values.", "Insert Q2 into the summary instruction and return the user message. The other inputs fail validation before rendering."], result: "The rendered request asks for the Q2 summary, units and supporting records without needing a separate template for that quarter." },
+      lab: { trace: "Read the ValueError branches and the message role and text assertions. They cover missing, out-of-range and accepted parameters.", debug: "If the output contains literal braces, check the f prefix on the string.", challenge: "After the assertions, call report with Q4 and compare the text with the Q2 message.", extension: "Add a currency argument with a short allowlist in a copy. Verify that supplying an unknown currency or an extra field raises ValueError." },
+      takeaway: "A prompt template makes a repeated request consistent and exposes which values may vary.",
+      check: "At what point does the template reject Q5?",
+    },
+    {
+      goal: "Track task identity, progress and a completed artifact from a remote agent.",
+      sections: [
+        { heading: "Relate status to the original task", paragraphs: ["Agent-to-Agent, or A2A, concerns coordination with an agent that can carry out its own work. A request can yield progress updates and eventually an artifact such as a report file. Use the task identifier to keep unrelated requests and files apart."] },
+        { heading: "Check compatibility before accepting an artifact", paragraphs: ["The teaching adapter compares task IDs and versions before interpreting states. A working response describes progress, and a completed response contributes an artifact. The lab uses simplified dictionaries to illustrate the lifecycle."] },
+        { heading: "Handle delayed updates", paragraphs: ["A late working update should not reopen a completed task. Track the update order if the adapter supplies it or ask the remote system for its current state. After a local timeout, use the same task ID to check whether remote work still finished."] }
+      ],
+      example: { setup: "The client is waiting for task T1 from adapter version 1.", steps: ["Receive working for T1 and version 1. The fields match, but the artifact is still pending.", "Receive completed for the same ID and version. Extract report.csv. A completion for T2 would instead stop as incompatible."], result: "The accepted reply is done with report.csv, tied to T1." },
+      lab: { trace: "Follow collect through its update list. The assertions cover timeout on working alone and the wrong task and version.", debug: "If a T2 artifact is accepted, check that compatibility is verified before the completed branch.", challenge: "After the assertions, pass an empty list of updates and explain why it returns the same status as a list with only working.", extension: "In a copy, store a completed task by ID and replay the completed update twice. Check that you attach one artifact." },
+      takeaway: "Match every update to the expected task and accept a result only at the appropriate state.",
+      check: "After a local timeout, what identifier helps you learn whether the remote task finished?",
+    },
+    {
+      goal: "Check operation, region and expiry for a read-only reporting account.",
+      sections: [
+        { heading: "Grant only what the task needs", paragraphs: ["Least privilege gives an identity the smallest useful set of operations, data scope and duration. A report reader needs regional totals for a limited period. The administrator has a separate operation set that includes changes."] },
+        { heading: "Enforce each restriction during the call", paragraphs: ["The grant stores operations, region and expiry. The current time must be strictly less than expiry, the region must match, and the operation must be listed. An unknown account starts with no operations. An underlying read-only database adds another check on writes."] },
+        { heading: "Limit access at the process too", paragraphs: ["A database connection can forbid writes while its process account still has permission to modify the file. Limit the process identity and its accessible paths as well as the operations exposed by the interface."] }
+      ],
+      example: { setup: "The reporting grant allows total in west and expires at time 20.", steps: ["At time 19, compare the clock, region and operation. All three accept a request for the west total.", "At time 20, the clock comparison fails. At time 19, asking for east or requesting change fails a different check."], result: "Only requests inside all parts of the grant succeed. The administrator’s separate west change grant extends to time 40." },
+      lab: { trace: "Read the three conditions inside permits. The assertions check a valid read and independent denials for write, scope, expiry and an unknown user.", debug: "If the grant works at time 20, check whether the time comparison mistakenly includes the expiry instant.", challenge: "After the assertions, try the administrator’s change at times 39 and 40 in west. Compare the two decisions.", extension: "Give a separate identity one short-lived grant for a second region’s aggregate only, then test region, expiry and disallowed operations individually." },
+      takeaway: "Least privilege narrows who can do which work, on what data, and for how long.",
+      check: "Why does the reporting account lose access exactly at time 20?",
+    },
+    {
+      goal: "Run the local MCP stock server transcript and identify the discovery response, stock count and argument error.",
+      sections: [
+        { heading: "Start a session and discover the lookup", paragraphs: ["The fixture sends one JSON-RPC message per line. It initializes the server under the lab’s pinned protocol revision, sends an initialized notification and requests tools/list. The notification has no ID, so it gets no response."] },
+        { heading: "Validate a call before reading SQLite", paragraphs: ["The advertised stock tool needs an integer ID. The lab opens the seeded database in read-only mode and supplies the value separately to the fixed SQL query. In live mode, standard output carries protocol messages, so keep debugging prints off that output stream."] }
+      ],
+      example: { setup: "The transcript contains two calls after initialization and discovery, one with 7 and one with the string bad.", steps: ["Discard the notification from the response count. The discovery response names stock and declares its argument schema.", "Use integer 7 to read the row with count 12. The string fails the type check and receives error code -32602."], result: "The four replies show one initialization, one discovery, one successful lookup and one argument error." },
+      lab: { trace: "Follow methods, messages and replies in the default run. The assertions verify the reply count, advertised name, stock value and error code.", debug: "If there are five replies, check that a message with no ID is skipped.", challenge: "After the assertions and before db.close(), pass a second fixture to serve with initialization and a numeric ID absent from the database. Inspect its result.isError.", extension: "Save the fixture messages as newline-separated JSON and supply them to the script using --serve. Compare replies by ID with the default run." },
+      takeaway: "Discovery, argument validation and read-only data access each play a part in the completed lookup.",
+      check: "Which message explains the difference between five inputs and four replies?",
+    }
+  ],
+  // Week 18 · Memory and agentic RAG
+  [
+    {
+      goal: "Pack recent conversation into a small budget while keeping an important constraint available.",
+      sections: [
+        { heading: "Keep the active task in memory", paragraphs: ["Short-term memory carries the current goal, constraints and intermediate decisions while a task runs. Keep a critical instruction in an explicit field so a long conversation cannot crowd it out of the recent messages."] },
+        { heading: "Build a window from the newest end", paragraphs: ["Deduct the constraint’s cost first, then add messages from newest to oldest until the next message cannot fit. Reverse the retained items to restore reading order. The lab counts whitespace-separated words as simple budget units. A deployed model may split text into different-sized tokens."] },
+        { heading: "Preserve attribution in a summary", paragraphs: ["A summary can mistake a suggestion for a confirmed decision. Record whose decision it was and when it was confirmed. When the learner corrects a detail, update its explicit field and retain the source turn."] }
+      ],
+      example: { setup: "The budget is nine units. The constraint costs four, and the messages in order cost four, three and two.", steps: ["Reserve four for the constraint, leaving five. Spend two on the newest message and three on the preceding one.", "The oldest message costs four with zero left. Stop adding messages and return the retained two in their original order."], result: "The constraint and the two most recent messages fit exactly within nine units." },
+      lab: { trace: "Follow left and chosen in window. The assertions verify nine units for the last two messages and four for the constraint alone.", debug: "If recent messages are displayed backward, check the final slice that reverses chosen.", challenge: "After the assertions, call window(8) and count the cost of the returned strings. Explain why some capacity can remain unused.", extension: "Add an older summary under a separate budget and verify that a condition containing only or never survives the rewrite." },
+      takeaway: "Reserve space for critical state before fitting the newest conversation into the remaining budget.",
+      check: "Which message is removed first when nine units drop to eight?",
+    },
+    {
+      goal: "Save a consented preference across sessions, reject a stale update and remove it when asked.",
+      sections: [
+        { heading: "Save facts with owner and source", paragraphs: ["Long-term memory retains selected information across sessions. The lab dictionary models that behavior in one run. Each format preference belongs to a user and records a value, time and source. A consent check comes before saving it."] },
+        { heading: "Order changes before writing", paragraphs: ["An older message may arrive after a correction. Compare times before replacing the record, and accept only a newer value. Delete the saved record and remove any search index entries that point to it."] },
+        { heading: "Recall preferences in the right scope", paragraphs: ["A user might want short navigation answers and detailed study explanations. Store which task a preference applies to so a correction for one activity leaves the other preference usable."] }
+      ],
+      example: { setup: "Ada consents to PDF at time 10 and changes her preference to EPUB at time 12.", steps: ["Save the value PDF with time 10, then replace it with EPUB because 12 is newer.", "A delayed PDF update arrives for time 11 and fails the time check. Deleting Ada’s entry removes the current preference."], result: "Before deletion recall sees EPUB. After deletion there is no format record for Ada." },
+      lab: { trace: "Follow consent, stored at and the deletion. The assertions verify initial refusal, correction, stale write refusal and absence after deletion.", debug: "If the delayed PDF wins, check that the incoming time must be greater than stored at.", challenge: "After the existing deletion, save a format for a second synthetic user and check that Ada’s key is still absent.", extension: "Record a deletion version and test that an update older than that version cannot recreate a deleted preference." },
+      takeaway: "Long-term memory needs explicit ownership, correction order and deletion behavior.",
+      check: "Why does the PDF update from time 11 leave EPUB from time 12 in place?",
+    },
+    {
+      goal: "Order a research plan by its prerequisites and explain why a failed fetch blocks synthesis.",
+      sections: [
+        { heading: "Draw which tasks depend on each other", paragraphs: ["A directed acyclic graph is a set of one-way dependencies with no loop. Topological sorting places every prerequisite before the step that uses it. Independent tasks may be ready together and can run in either order."] },
+        { heading: "Check both order and outcome", paragraphs: ["A dependency being earlier in the order only means it had a chance to run. The executor checks that it succeeded before starting the dependent work. A failed fetch blocks synthesis and leaves verification blocked as well."] },
+        { heading: "Find the chain that sets completion time", paragraphs: ["The critical path is the longest dependent chain. If extraction takes four minutes and verification needs three more, starting a separate one-minute format selection during extraction still leaves a best time of seven minutes. Improving an independent format step cannot shorten that chain."] }
+      ],
+      example: { setup: "Fetch and format are independent. Synthesis needs both, and verify needs synthesis.", steps: ["Allow fetch and format to run. Mark fetch failed and format ok.", "Before synthesis, inspect both prerequisites and find the failed fetch. Mark synthesis blocked. Verify sees the blocked synthesis and is also blocked."], result: "One independent task can finish while both downstream tasks wait for a successful evidence path." },
+      lab: { trace: "Read the outcomes mapping and CycleError check. The assertions compare a failed fetch with a full successful run and check that cycles cannot be sorted.", debug: "If verify runs after a failed fetch, examine whether execute checks the outcomes of its immediate parents.", challenge: "After the cycle test, run execute(deps, 'format') and compare which states differ from bad.", extension: "Design an alternative fetch path with a one-attempt fallback. Require one valid source result before allowing synthesis." },
+      takeaway: "A valid task order gives each prerequisite a chance to run. Its outcome determines what may run next.",
+      check: "Why does formatting finish when fetch fails?",
+    },
+    {
+      goal: "Allocate a model’s context to required instructions, evidence and the answer it will generate.",
+      sections: [
+        { heading: "Reserve fixed space first", paragraphs: ["The context limit is the total space available for the input and generated output, measured in tokens. Reserve space for system instructions, tool descriptions, the question, memory and the answer. The remaining space is available for evidence."] },
+        { heading: "Pack whole passages", paragraphs: ["The lab’s greedy packing rule visits passages in order and accepts any that fits the remaining space. Keeping passages whole can preserve units and citations. The token count in an actual request also includes separators and message framing."] },
+        { heading: "Keep related facts together", paragraphs: ["A fare comparison may need both the base price and the surcharge rule. A bundle costing 600 plus 250 tokens fits in 1,000 and leaves 150. Taking an unrelated 500-token passage first can crowd out part of the required bundle."] }
+      ],
+      example: { setup: "Start with 8,192 tokens. Reserve 1,024 for system and tools, 512 for the request, 1,024 for memory and 2,048 for output.", steps: ["Add the fixed costs to get 4,608, then subtract them from 8,192 to leave 3,584.", "Take passage a at 2,000, leaving 1,584. Skip b at 2,100 and take c at 1,500."], result: "Passages a and c fit with 84 tokens left for evidence." },
+      lab: { trace: "Read the two assertions for initial space and final selection. Follow remaining after each passage.", debug: "If c is missing, check that a skipped passage neither lowers the balance nor stops the scan.", challenge: "After the assertions, repeat the loop with an output reserve of 2,132. Predict how many tokens are left after packing.", extension: "Give passages relevance scores and compare two different input orders with the same budget. Identify which order retains more useful evidence." },
+      takeaway: "Evidence competes for the share of context left after fixed costs and output space.",
+      check: "What happens to evidence space when the output reserve grows by 100 tokens?",
+    },
+    {
+      goal: "Apply a time limit and a capacity limit to a memory store, then check that its search index agrees.",
+      sections: [
+        { heading: "Expire items before serving them", paragraphs: ["Time to live, or TTL, sets how long a stored item can be used. The lab removes a row when the clock reaches or exceeds its expiry. Last-access time is a separate field used to decide which fresh item to remove if space runs low."] },
+        { heading: "Evict the least recently used item", paragraphs: ["Eviction is removal under a storage rule. When capacity is exceeded, choose the remaining item with the oldest last-access time. If times tie, the lab uses the key to choose consistently. Remove the row and its index entry together."] },
+        { heading: "Handle explicit deletion separately", paragraphs: ["A cache entry removed for space can often be regenerated from the retained fact. A deleted user preference must remain absent when the index is rebuilt. Keep a deletion record that supersedes earlier writes where replay is possible."] }
+      ],
+      example: { setup: "At time 10, A expires at 10. B, C and D are fresh, with last accesses at 2, 6 and 8. The capacity is two.", steps: ["Remove A first because its expiry has been reached. Three fresh items remain.", "Compare their access times. B is oldest and must leave to reduce the store to two."], result: "Both the store and the index contain C and D." },
+      lab: { trace: "Follow the expiry loop and the capacity loop in evict. The assertion compares the final store keys and index membership.", debug: "If the index still returns A, inspect both places where rows are deleted and make sure each also removes its index key.", challenge: "After the assertions, call evict(10, 1). Predict which item remains and check both data structures.", extension: "Reset the rows in a copy with two equal last-access times. Predict which key loses the tie and confirm the expiry values stay unchanged." },
+      takeaway: "Check freshness first, then choose which remaining entries can fit and update every retrieval path.",
+      check: "Why would increasing capacity to four at time 10 still remove A?",
+    },
+    {
+      goal: "Run a two-source fee comparison and show how the cache changes the number of reads without losing citation revisions.",
+      sections: [
+        { heading: "Collect one fact per required region", paragraphs: ["The comparison needs an east fee and a west fee. Each cached fact is stored under the requesting user and region and comes with its source revision and expiry. A missing or expired entry causes a source read. The revision IDs travel with the result."] },
+        { heading: "Check whether all evidence fits", paragraphs: ["The lab’s budget counts evidence records. With room for just one record, the function returns an unresolved result. This combines the week’s scoped memory, expiry, evidence selection and completion check."] }
+      ],
+      example: { setup: "At time zero, east costs 35 and west costs 20. The entries expire after five time units.", steps: ["Read both records and subtract 20 from 35 to get 15. At time two, both are still fresh and the same difference uses zero reads.", "Change east to 40 with revision e2 and run at time six. Both entries expired, so fetch them again and subtract 20 from 40."], result: "The refreshed difference is 20 with e2 and w1. The run at time seven reuses those versions with zero source calls." },
+      lab: { trace: "Follow the key, expiry and limit checks in research. The assertions cover a warm cache, stale evidence and insufficient context.", debug: "If time six still returns 15, inspect the expiry comparison and check that the cache is refreshed before appending evidence.", challenge: "After the existing output, run research('ben', 7, 2). Predict the result and number of calls for a different user.", extension: "Run the same user immediately before and at expiry in a clean copy. Make a table of evidence revisions and calls." },
+      takeaway: "Scoped, expiring memory can save calls while preserving the source revisions behind the answer.",
+      check: "Why can the function return None with zero calls when evidence is already in memory?",
+    }
+  ],
+  // Week 19 · Context and harness engineering
+  [
+    {
+      goal: "Read a bounded harness trace and explain why the model’s repeated lookup stops.",
+      sections: [
+        { heading: "The harness runs the tools", paragraphs: ["A harness is the host code around the model. It asks the model for an action and argument, checks the action against a registry of tools and records the result. The model proposes what happens. The host decides what can run."] },
+        { heading: "Budget the loop and inspect its trace", paragraphs: ["Each turn uses a slot. A finish proposal returns its answer, an unrecognized action returns blocked and exhausting all turns returns limit. The trace lists tool calls and returned observations in order. Use a separate time limit when a single action can hang."] },
+        { heading: "Record write intent before dispatch", paragraphs: ["A billing tool can commit an invoice while its reply is lost. A durable operation ID helps recover the original receipt. After a restart, a saved completed intent can supply an observation directly and a dispatched intent can be reconciled by its ID."] }
+      ],
+      example: { setup: "The mock model always requests lookup for A. The tool returns 5 and there are two turns.", steps: ["On the first turn, lookup is in the registry. Run it and append the pair lookup, 5.", "On the second turn, the model sees the trace and makes the same proposal. Append another pair, then leave the loop because the budget is used."], result: "The harness reports limit with two observations. The trace shows the catalogue did return a value." },
+      lab: { trace: "The assertions check the limit, trace length and refusal of an action missing from the registry.", debug: "If you see a third lookup, check whether the loop adds an extra turn beyond range(limit).", challenge: "After the assertions, give run a fake model that requests lookup when the trace is empty and finish with the observed value afterward.", extension: "In a copy, print a separate status for repeated proposals. Include a catalogue version so a lookup after a catalogue change still gets a chance." },
+      takeaway: "The harness controls tool execution and can explain incomplete runs from the observations it recorded.",
+      check: "Which trace entry shows that the first lookup found a value?",
+    },
+    {
+      goal: "Choose context that can answer a question and measure the space it saves.",
+      sections: [
+        { heading: "Start with what the answer requires", paragraphs: ["Context is the input a model can see for a request. Find the key fact first. For a returns question, the deadline is useful context. Store hours use budget but do not establish the deadline."] },
+        { heading: "Count size and check meaning", paragraphs: ["The lab splits text on whitespace and counts the resulting words. A production tokenizer may split punctuation, words and numbers differently. A smaller prompt should still carry the deadline and any exception that could change the answer."] },
+        { heading: "Keep source and revision together", paragraphs: ["Two relevant passages may state different deadlines from different editions. Preserve dates or revisions so the selector can choose the current policy. Keep qualifiers attached to the rule they modify."] }
+      ],
+      example: { setup: "A customer asks about a return. The two documents say Returns within 14 days and Store opens at nine daily.", steps: ["Count the two documents as four plus five words, or nine units.", "Select the returns sentence and check that it retains 14 and the unit days."], result: "The context shrinks from nine units to four while keeping the fact the question needs." },
+      lab: { trace: "Read docs, chosen and size. The assertions check the original and selected sizes and the presence of 14.", debug: "If the returns sentence is missing, check that the selector applies lower() before looking for the lowercase word.", challenge: "After the assertions, append an old returns policy to a new list and apply the same selection. Explain why keyword matching alone now leaves a decision to make.", extension: "Tag each deadline with a revision and select only the latest applicable version. Verify that the answer changes when the current version changes." },
+      takeaway: "Judge context selection by the answer it supports as well as by size.",
+      check: "Which words give both the amount and unit of the return window?",
+    },
+    {
+      goal: "Delegate a fee total to a subagent and independently check what it returns.",
+      sections: [
+        { heading: "Give the worker only its inputs", paragraphs: ["A subagent is a specialist invoked for part of a larger task. This worker receives a tuple of fee amounts. The parent keeps customer information and remains responsible for accepting or rejecting the answer."] },
+        { heading: "Check structure and meaning", paragraphs: ["The returned object must have one integer field, total. Check the field’s value by adding the original fees. A well-formed answer can still contain incorrect arithmetic."] },
+        { heading: "Keep quantities attached to their meaning", paragraphs: ["A shipping weight of 1.2 kilograms and a net weight of 950 grams describe different measurements. Require the field name, unit and source revision with extracted numbers. Compare values only after confirming they refer to the same property."] }
+      ],
+      example: { setup: "The parent holds fee amounts 12 and 8 along with a customer field.", steps: ["Pass the tuple (12, 8) to the worker. Accept an object with the single field total if its value is integer 20.", "Reject total 21 because it fails the sum check. Reject an object with total 20 and an extra field because it fails the agreed shape."], result: "The parent accepts only the answer that meets both requirements." },
+      lab: { trace: "Follow delegate through argument projection and the checks on result. The assertions exercise a correct return, a wrong sum and an extra field.", debug: "If the extra field passes, compare the whole set of keys with the one allowed key.", challenge: "After the assertions, have a worker return 20.0 in total and see what the type rule does.", extension: "Define a worker that returns a quotation and character offsets. Reconstruct the excerpt from the original string before accepting it." },
+      takeaway: "A delegated result needs a meaningful contract the parent can verify.",
+      check: "Why does a worker returning a correctly shaped total of 21 fail?",
+    },
+    {
+      goal: "Compare two versions of a reusable document validation skill.",
+      sections: [
+        { heading: "Package a procedure and its contract", paragraphs: ["A skill is a reusable procedure with a short description, required inputs, ordered instructions and a check for completion. The host can discover it by description before loading the full instructions. This lab represents two versions as different lists of required fields."] },
+        { heading: "Evaluate actual usable values", paragraphs: ["The second version checks owner as well as title. The validator strips whitespace before testing a field, so a blank value fails even when the key is present. Keep fixtures from earlier versions to see which documents need updating."] },
+        { heading: "Test selection and execution separately", paragraphs: ["Several invoice procedures might have similar names but different outcomes. Test whether the caller chooses the intended procedure, then invoke that procedure directly to test its instructions. A wrong selection can hide a correct implementation."] }
+      ],
+      example: { setup: "April has a title and an owner field containing a space.", steps: ["Under version 1, check title alone and find no missing field.", "Under version 2, check owner too. Stripping its space yields an empty value, so report owner as missing."], result: "Filling owner with Jo makes the record pass version 2 without changing its title." },
+      lab: { trace: "Compare the required tuples and the three missing checks. They verify the version change and a corrected record.", debug: "If a blank owner passes, inspect the strip call before the truth test.", challenge: "After the assertions, create a record with owner Jo and an empty title. Predict the missing field under both versions.", extension: "Add a third version requiring a review date and list which of your existing records pass version 2 but fail version 3." },
+      takeaway: "A versioned skill makes it possible to test exactly what completion requires.",
+      check: "Why does the owner field fail in version 2 even when the dictionary contains that key?",
+    },
+    {
+      goal: "Use a before-tool check and after-tool timing hook to record the duration of a permitted lookup.",
+      sections: [
+        { heading: "Place each hook at a meaningful boundary", paragraphs: ["A hook runs at a defined point in an operation. The dispatch guard checks permission before entering the tool. The after-tool hook records timing in finally so it can run even if the tool raises an error."] },
+        { heading: "Measure elapsed time with a steady clock", paragraphs: ["Take one reading just before the allowed tool and one as it exits, then subtract. A monotonic clock advances independently of calendar time adjustments. The lab feeds two fixed readings so the timing assertion is reproducible."] },
+        { heading: "Account for audit delivery failures", paragraphs: ["If an audit record is required, a local transaction can save the business update and an outgoing audit event together. A publisher can retry forwarding that event using its ID. This avoids treating a delivered event as fresh after an acknowledgement is lost."] }
+      ],
+      example: { setup: "The fake clock returns 100 and 137 ms. Only read is permitted.", steps: ["The disallowed action returns denied before reading the clock or calling its function.", "The permitted read takes the 100 reading and returns 7. The finally block takes 137 and records 137 minus 100."], result: "The trace contains one entry, read at 37 ms." },
+      lab: { trace: "Follow the permission guard before next(clock), then the finally block. The assertions check the deny response, the read result and the single timing record.", debug: "If the clock iterator runs out, check whether the denied proposal used a reading.", challenge: "After the assertions, reset clock to iter([200, 215]) and call read again. Inspect the appended duration.", extension: "Reset the clock again and pass a tool that raises. Catch the original exception in the caller and verify that timing is still recorded." },
+      takeaway: "The order of hooks determines which work they can prevent or observe.",
+      check: "Why are both clock values still available after the first denied dispatch?",
+    },
+    {
+      goal: "Run an order through validation and pricing within a shared action budget.",
+      sections: [
+        { heading: "Give each tool the required fields", paragraphs: ["The review harness copies sku and qty into a small view. The validation tool checks that the quantity is a positive integer. The pricing tool uses the product code, or SKU, to look up a unit price."] },
+        { heading: "Require both observations to finish", paragraphs: ["Before dispatching each action, the harness checks its budget and tool registry. It logs the result and routes failed validation or missing pricing to review. The final multiplication runs only once both stages succeed."] }
+      ],
+      example: { setup: "Order A has three units. The price table gives A a unit price of seven.", steps: ["Spend the first action validating quantity 3. The result is True.", "With a second slot, look up A and get 7. Multiply 3 by 7 to produce 21."], result: "A two-action budget returns 21. A one-action budget stops after validation with incomplete." },
+      lab: { trace: "Follow view, tools and trace inside review. The assertions check the limited budget, successful total and review for quantity zero.", debug: "If a one-slot run gives a total, check the budget guard before the price call.", challenge: "After the assertions, call review with sku B and budget two. Explain which observation sends the order to review.", extension: "In a copy, add a discount step after pricing. Verify that two slots stop before the discount and that three allow it to finish." },
+      takeaway: "A reusable harness finishes only when its contract, tool checks and action budget all allow the required steps.",
+      check: "Why is a valid quantity alone insufficient to issue the total?",
+    }
+  ],
+  // Week 20 · Agent evaluation
+  [
+    {
+      goal: "Create labeled booking cases that verify accepted values and expose range and type mistakes.",
+      sections: [
+        { heading: "Write down the observable requirement", paragraphs: ["A gold dataset pairs sample inputs with expected outcomes chosen independently of the system being tested. Give each case a stable ID and tag. Here the requirement is a whole-number booking size from 1 through 12, with distinct cases for range and type errors."] },
+        { heading: "Know what the fixture proportions measure", paragraphs: ["A fixture is a deliberately prepared test input. Choosing extra cases near the boundary helps reveal mistakes. The fraction of accepted cases in a designed fixture describes the test’s composition. Estimating live acceptance would require data representing actual requests."] },
+        { heading: "Report slices so averages stay interpretable", paragraphs: ["A slice is a group of cases with a shared property, such as language or input type. Equal counts at 90% and 70% success give an 80% fixture average. A population split 90% and 10% across the two groups instead gives 88% under those same group rates."] }
+      ],
+      example: { setup: "Build cases for integers 1 to 12, four integers outside the range and four invalid types.", steps: ["Label the first twelve accepted and tag them valid. Tag the next four range and the remaining four type, with acceptance False for both groups.", "Count 20 unique IDs and 12 accepted outcomes. Divide 12 by 20 to get 60%."], result: "The dataset deliberately includes eight invalid examples, including a boolean that must be rejected." },
+      lab: { trace: "Follow enumerate to see how each case receives its ID. The assertions check unique IDs, accepted count and the True input’s rejection.", debug: "If the boolean is labeled valid when you test a booking function, check exact type as well as the range.", challenge: "After the assertions, group gold by tag and print its three counts. Find which tag contains the string '3'.", extension: "Add related examples such as a booking and its cancellation, then use booking ID to keep related records together when splitting the dataset." },
+      takeaway: "A reference case documents what counts as correct and which requirement the example tests.",
+      check: "Why does this dataset include both the integer 3 and the string '3'?",
+    },
+    {
+      goal: "Measure how often a mock judge agrees with people and how often it lets a rejected response through.",
+      sections: [
+        { heading: "Give a judge observable criteria", paragraphs: ["An LLM-as-judge uses a model to score responses against a rubric, a list of criteria. Ask it to cite the words supporting each decision. Compare the judge’s verdicts with reviewed human labels on the same responses."] },
+        { heading: "Use the denominator for the error you care about", paragraphs: ["Agreement divides matching verdicts by all responses. False approval rate divides wrongful approvals by responses rejected by humans. False rejection rate uses human-approved responses as its denominator. Each metric answers a different question."] },
+        { heading: "Look at both kinds of label", paragraphs: ["When people approve 90 of 100 responses, a judge that approves everything gets 90% agreement. It still misses all ten rejects. A confusion matrix lists each human and judge label pair so that pattern is visible."] }
+      ],
+      example: { setup: "Humans approve the first three of six responses. The mock judge accepts responses one, three and five.", steps: ["Match approval on one and three and rejection on four and six. That makes four agreements in six trials.", "Of the humans’ three rejections, the judge approves response five. That is one false approval out of three human rejections."], result: "Agreement is about 0.667 and the false approval rate is about 0.333." },
+      lab: { trace: "Read each pair as (human, judge). The assertions check both ratios before rounding.", debug: "If false approval is one sixth, check that the denominator counts only human rejections.", challenge: "After the assertions, calculate false rejection using the pair (1, 0) and print its denominator.", extension: "Show paired responses in each order during a test of a judge and record judgments that change with position." },
+      takeaway: "Report the types of disagreement that matter to the decision alongside overall agreement.",
+      check: "Why can a judge have high agreement and still be poor at identifying unacceptable answers?",
+    },
+    {
+      goal: "Check a whole action trace to tell whether verification succeeded before publication.",
+      sections: [
+        { heading: "Evaluate the path to the answer", paragraphs: ["A trajectory is the sequence of actions and their outcomes. An evaluation can require particular prerequisites even when two runs produce the same final answer. A verification step must report success before the lab accepts publication."] },
+        { heading: "Update the check from each observation", paragraphs: ["The validator starts with verified False. Each verify outcome updates that flag. An action other than verify must be publish and must follow a successful verification. A valid trace also fits the action limit and ends in a successful publish."] },
+        { heading: "Allow independent steps in either order", paragraphs: ["If expense approval needs both conversion and receipt checks, either prerequisite can finish first. Track their results for the same expense and revision. An edited amount should invalidate its old conversion even if the final approval looks unchanged."] }
+      ],
+      example: { setup: "Both runs end with publish, True. In the first, verify returned True. In the second, verify returned False.", steps: ["Read the first verify outcome and set verified True. The subsequent publish satisfies the prerequisite.", "In the second run, verified remains False. The validator stops as soon as it encounters publish."], result: "The first trajectory passes. The second fails despite its final event reporting successful publication." },
+      lab: { trace: "Follow verified and the final event test. The assertions reject failed verification and a four-event trajectory beyond the limit.", debug: "If the second trace passes, check whether the loop uses the verify outcome instead of just the action name.", challenge: "After the assertions, try a single publish event and a trace ending after verify. Explain why each fails for a different reason.", extension: "Carry a revision with each event in a copy and require the successful verification and publication to use the same revision." },
+      takeaway: "An acceptable result includes the required process, especially checks that must happen before a side effect.",
+      check: "What evidence in the trace distinguishes the two runs that both end with publish, True?",
+    },
+    {
+      goal: "Compare a candidate with the previous version on paired cases and apply a release tolerance.",
+      sections: [
+        { heading: "Compare each case with itself", paragraphs: ["A regression is a previous success that the candidate loses. A recovery is a previous failure that the candidate fixes. Pair results for the same case ID so you can tell which cases changed even when the overall rates match."] },
+        { heading: "Express the difference in percentage points", paragraphs: ["Subtract the old success percentage from the new one. Equivalently, subtract losses from recoveries and divide by all cases, then multiply by 100. Compare the result with a tolerance decided before seeing the results."] },
+        { heading: "Inspect failures by importance", paragraphs: ["Sparse critical cases can be invisible in an aggregate. A release rule may require zero new failures in a high-impact slice even when total success rises. Keep the failed IDs with the summary so a reviewer can inspect the change."] }
+      ],
+      example: { setup: "An old version passes 18 of 20 cases. The candidate loses three of those and fixes one old failure.", steps: ["The candidate has 18 minus 3 plus 1, or 16 successes. The rates are 90% and 80%.", "Subtract 90% from 80% to get a loss of ten percentage points. Compare that with a five-point allowed loss."], result: "The gate returns hold and reports the three lost case indexes." },
+      lab: { trace: "Read the old and new pairs, the lost indexes and gain count. The assertion checks a ten-point loss and three regressions.", debug: "If the change is positive, inspect the order of subtraction in points.", challenge: "After the assertions, compute the same metric with one of the lost cases restored. Check whether it meets the five-point tolerance.", extension: "Label a small set of critical cases and build a second check for any new failure among those IDs." },
+      takeaway: "Pairing results makes regressions and recoveries visible behind the release score.",
+      check: "What is the net accuracy change if one old success is lost and one old failure is fixed?",
+    },
+    {
+      goal: "Calculate a task success rate that counts every request, including timeout and unsafe outcomes.",
+      sections: [
+        { heading: "Choose what counts as one task", paragraphs: ["Use the original request as the unit even if it triggers several tool calls. A task passes only when it meets its full completion rule. Keep every request in the denominator and assign outcomes for delays or unsafe results."] },
+        { heading: "Estimate uncertainty from the number of tasks", paragraphs: ["For independent pass-or-fail trials, multiply the estimated success proportion p by one minus p, divide by task count n and take the square root. This approximate standard error describes how much a measured proportion can vary across repeated samples. Related cases can make this estimate too small."] },
+        { heading: "Measure joint success when there are several requirements", paragraphs: ["If 90 of 100 answers are correct and 92 arrive on time, count how many do both. If 85 do, the joint rate is 85%. Multiplying the two individual rates would assume independence between correctness and timeliness."] }
+      ],
+      example: { setup: "Twenty requests give 16 safe completions, three timeouts and one unsafe outcome.", steps: ["Divide 16 by all 20 to get 0.80. Dropping the timeouts would instead use a denominator of 17.", "Multiply 0.80 by 0.20, divide by 20 and take the square root of 0.008."], result: "The estimated rate is 80% with an approximate standard error of 0.089, large compared with a two-point change." },
+      lab: { trace: "Read the counts in status and both formulas. The assertions verify the rate and a narrow range around the estimated standard error.", debug: "If p is about 0.94, see whether you removed timeouts before counting the denominator.", challenge: "After the assertions, recompute both metrics for a list containing twice as many independent tasks with the same proportions.", extension: "Group sample outcomes by language and report successes, total tasks and the approximate standard error for each group." },
+      takeaway: "Define success and the denominator before scoring, then interpret the rate alongside its uncertainty.",
+      check: "Why does a correct answer delivered too late still count as a failed task when timeliness is required?",
+    },
+    {
+      goal: "Combine a reference answer and a tool-use rule to decide whether a stock checker should replace its baseline.",
+      sections: [
+        { heading: "Check both count and procedure", paragraphs: ["The evaluator looks up each known stock quantity by SKU. The lab’s acceptance rule requires an exact quantity and one read action. It reports missing or different action paths as procedure errors and wrong counts after a valid read as value errors."] },
+        { heading: "Keep the baseline comparable", paragraphs: ["Compare both runs on the same three stock items with the same rules. This brings together the week’s gold cases, trajectory checks, task success rate and regression gate. Keep the failed SKU and reason to trace each repair."] }
+      ],
+      example: { setup: "A, B and C should contain 8, 2 and 0. The candidate returns 8 after a read, 2 after a write and 1 after a read.", steps: ["A passes both checks. B has the expected quantity but fails the read-only procedure.", "C performs the required read but returns one instead of zero. Only one of three tasks passes, while the baseline passes all three."], result: "The release gate holds the candidate and records a procedure error for B and a value error for C." },
+      lab: { trace: "Follow the evaluator’s loop over gold, the fallback for missing rows and the procedure branch. The assertions check both scores and both error reasons.", debug: "If B passes, check that the comparison inspects the action path before comparing the value.", challenge: "After the assertions, evaluate a copy with B’s path set to read and C’s value left untouched. Predict the score and remaining error.", extension: "Make a run missing A and inspect how the fallback counts it. Then write a trace rule for one permitted retry after an observed transient failure." },
+      takeaway: "A candidate must meet the output and procedure requirements on the cases used for the release decision.",
+      check: "Why does the evaluator reject B even though it returns two?",
+    }
+  ],
+  // Week 21 · Observability
+  [
+    {
+      goal: "Follow one request across an API, a worker and a model using its trace ID.",
+      sections: [
+        { heading: "Give each execution a common identifier", paragraphs: ["A trace groups records for one request as it moves across components. Generate an identifier when the request enters, include it in the message sent to the worker and pass it along when the worker calls the model. This gives you a way to join records from separate logs."] },
+        { heading: "Keep trace identity distinct from business identity", paragraphs: ["Two submissions for the same order may represent separate runs. Each should get a distinct trace ID. The lab generates a 128-bit value and formats it in hexadecimal, using a fixed random seed to reproduce the exercise."] },
+        { heading: "Account for sampled traces", paragraphs: ["A trace viewer may keep every failure and only some successes. With 100 failures and 9,900 successes, keeping 10% of successes shows roughly 100 failures in 1,090 traces. Use complete counters for the actual failure rate of 1%."] }
+      ],
+      example: { setup: "A synthetic request enters the API, then a worker invokes a model.", steps: ["Generate one trace ID at entry and put it into the worker’s message.", "Read that ID from the message for both downstream records. Start a second call to process and generate its own ID."], result: "The first run has three records with a shared identifier. The second run can be distinguished even if its events interleave." },
+      lab: { trace: "Follow tid from process into message and each tuple. The assertions check one ID within a request and different IDs across requests.", debug: "If the second ID repeats, check whether the seeded random generator was reset inside process.", challenge: "After the assertions, interleave the returned rows from two calls and regroup them by their first field.", extension: "Check that each group still contains api, worker and model in its original order." },
+      takeaway: "Propagating one trace ID makes distributed events searchable as a request.",
+      check: "Why would generating a new ID at the worker break the connection to the API event?",
+    },
+    {
+      goal: "Use overlapping span intervals to find how much of a request was uncovered by instrumented work.",
+      sections: [
+        { heading: "A span records a start and end", paragraphs: ["A span represents an operation inside a trace. It can have a parent that covers a larger operation. Adding the lengths of parallel child spans can double-count the same elapsed time."] },
+        { heading: "Find the union of covered time", paragraphs: ["Use half-open intervals, which include the start and exclude the end. The toy lab adds each covered integer millisecond to a set, so a millisecond covered twice still counts once. Subtract the size of that set from the parent duration."] },
+        { heading: "Use dependencies to find latency opportunities", paragraphs: ["With parallel retrieval of 60 ms and a policy check of 20 ms followed by generation of 40 ms, the chain takes 100 ms. Shortening the policy check leaves the retrieval wait in place. The dependency graph identifies which child actually holds up the next step."] }
+      ],
+      example: { setup: "A 100 ms request has retrieval from 0 to 40, policy from 20 to 60 and generation from 60 to 95.", steps: ["Merge retrieval and policy across their overlap to cover 0 up to 60, a duration of 60 ms.", "Add generation’s 35 ms, giving 95 ms of total coverage. Subtract it from the parent’s 100 ms."], result: "Five milliseconds are uncovered. They might be local work, waiting or a gap in instrumentation." },
+      lab: { trace: "Read the bounds check and covered.update. The last assertion checks the uncovered duration.", debug: "If the summed child durations exceed 100 ms, check whether you counted the overlap twice.", challenge: "After the assertions, add a child spanning 80 to 90 in a fresh calculation. Predict what happens to uncovered time.", extension: "Merge start and end intervals directly in a copy so durations can include fractional milliseconds." },
+      takeaway: "Count elapsed intervals once when comparing child span coverage with total request time.",
+      check: "Why does adding a span entirely inside an existing span leave uncovered time unchanged?",
+    },
+    {
+      goal: "Read median and tail latency from a small dataset and see which requests control each measure.",
+      sections: [
+        { heading: "Decide when timing begins and ends", paragraphs: ["Latency is elapsed time between two defined events. User-facing latency can include queue wait. A streaming service can measure time to the first token separately from time to the last."] },
+        { heading: "Select a percentile from sorted observations", paragraphs: ["For a nearest-rank percentile, multiply the desired fraction by the sample size and round up. Count from one in the ordered sample, then subtract one for the Python index. The mean instead adds all durations and divides by sample size."] },
+        { heading: "Include scheduled arrivals during stalls", paragraphs: ["A test that waits until each response returns can miss requests that would have arrived during a stall. Scheduling arrivals independently lets you measure from their intended start and count whether they were delayed or rejected."] }
+      ],
+      example: { setup: "Ninety-four of 100 requests take 80 ms and six take 900 ms.", steps: ["Sort them. The 50th observation still takes 80 ms. The 95th observation belongs to the slow group and takes 900 ms.", "Add 94 times 80 and six times 900 to get 12,920 ms. Divide by 100 to get the mean."], result: "The median is 80 ms, p95 is 900 ms and the mean is 129.2 ms." },
+      lab: { trace: "Read rank for the sorted index and compare the three asserted measurements.", debug: "If p95 seems one position off, check the conversion from one-based rank to zero-based index.", challenge: "After the assertions, replace one 900 with 80. Print p95 and the new mean to compare their changes.", extension: "Draw a sorted strip of the 100 observations before and after the change and mark which position sets p95." },
+      takeaway: "Tail latency can reveal a slow group that the median hides.",
+      check: "If only the 80 ms requests get faster, what happens to p95 in the original sample?",
+    },
+    {
+      goal: "Use a token ledger to total fresh input, reused input and generated output charges.",
+      sections: [
+        { heading: "Record usage by attempt", paragraphs: ["Each ledger row records a model, task and user, along with input and output units. The reused input count is part of total input in this lab. Subtract reused units before applying the fresh-input price."] },
+        { heading: "Multiply each count by its own price", paragraphs: ["Price fresh input, reused input and output separately, then add their charges. Aggregate attempts for a task to find the total cost even if an earlier response was lost. Store token counts and rate schedules separately so the bill can be checked."] },
+        { heading: "Treat missing usage as unknown", paragraphs: ["A streaming attempt may end before it returns the usage report. Mark that quantity unknown until you can reconcile it. A zero count would silently remove the cost from a summary."] }
+      ],
+      example: { setup: "One call has 100 input with 40 reused and 20 output. The next has 60 input and 10 output. Prices are two, one and four credits per respective unit.", steps: ["Count fresh input as 60 plus 60, or 120. Charge 240 credits for it and 40 for reused input.", "Add output charges of four times 30, or 120 credits. Sum the three charges."], result: "The model, job and user tuple has a total of 400 credits." },
+      lab: { trace: "Follow both ledger rows into the Counter. The assertions check valid reused counts and the grouped bill.", debug: "If the bill is 480, check whether reused tokens were charged as fresh before being charged again.", challenge: "After the assertions, calculate the per-attempt charges separately and verify that their sum agrees with bill.", extension: "Add a dated rate schedule and show how a new row would find its model’s applicable price." },
+      takeaway: "Count billed attempts and apply each rate to the correct token category.",
+      check: "Why does the program subtract 40 from the first call’s total input?",
+    },
+    {
+      goal: "Compare two agents by the total credits required per successful task.",
+      sections: [
+        { heading: "Include spending on tasks that fail", paragraphs: ["Cost per success divides total spend across the task set by the number of successful completions. Include failed calls and retries. Compare agents on the same task mix and the same completion rule."] },
+        { heading: "Report both parts of the ratio", paragraphs: ["Show spend and completed tasks along with the ratio. A service with zero successes has no defined cost per success, so the lab returns None. Keep the cost visible even when no result was useful."] },
+        { heading: "Account for fixed charges and volume", paragraphs: ["A daily hosting charge of 300 credits plus two per request costs 500 credits at 100 requests. At an 80% completion rate, that is 6.25 per success. At 1,000 requests and the same rate, the fixed charge is spread over more completions, bringing the ratio to 2.875."] }
+      ],
+      example: { setup: "A spends 50 credits on ten requests and succeeds five times. B spends 72 on ten and succeeds nine times.", steps: ["Divide A’s spend by its five wins to get ten credits per success.", "Divide B’s spend by nine wins to get eight credits per success."], result: "B spends more overall but uses two fewer credits per successful task." },
+      lab: { trace: "Read the two calls to unit and compare their win counts. The assertions check both ratios and the zero-win case.", debug: "If A returns five credits, check that the denominator is successes and not all ten requests.", challenge: "After the assertions, compute B’s cost per success if the same spending yielded seven wins, then compare it with A.", extension: "Add a fixed hosting cost and solve for the minimum whole number of successes needed to stay below ten credits per success." },
+      takeaway: "A cheap attempt can still be expensive per completion when many attempts fail.",
+      check: "How can B cost more per request and less per successful task?",
+    },
+    {
+      goal: "Group attempt spans by trace and compute elapsed time and spend per completed task.",
+      sections: [
+        { heading: "Group attempts before counting outcomes", paragraphs: ["One trace may contain several attempts for the same request. In this fixture each trace’s rows are already in order, so its last row gives the final outcome. Add charges over every row, including the earlier failures."] },
+        { heading: "Use elapsed time for the user’s wait", paragraphs: ["Subtract the first start from the final end. This includes gaps spent waiting to retry. Amounts used for billing come from the complete ledger because a trace viewer can sample some outcomes more heavily than others."] }
+      ],
+      example: { setup: "A fails from 0 to 30 ms and succeeds from 50 to 90 ms. B fails from 0 to 40 ms. The three charges are 3, 5 and 4.", steps: ["For A, subtract 0 from 90. Its attempts use 30 plus 40 ms, while the 20 ms gap is also part of the elapsed duration.", "Count A’s final success and B’s final failure. Divide all 12 credits by the one success."], result: "A took 90 ms and B took 40 ms. The cost per completion is 12 credits." },
+      lab: { trace: "Follow groups from rows to wins, cost and times. The assertions verify one win, total cost per win and elapsed time for both traces.", debug: "If A’s duration is 70 ms, check whether you added attempt lengths instead of subtracting first start from final end.", challenge: "After the assertions, compute A’s total charged credits and the portion of elapsed time spent outside its calls.", extension: "Add a second fixture whose successful final attempt arrives after a 100 ms deadline and score it under a completion-on-time rule." },
+      takeaway: "Group traces by request, charge all attempts and include time between them.",
+      check: "Why is B’s failed attempt still included in the 12-credit total?",
+    }
+  ],
+  // Week 22 · Agent security
+  [
+    {
+      goal: "Confirm that a summarization tool grants only the operations authorized for the task.",
+      sections: [
+        { heading: "Keep document text as evidence", paragraphs: ["A summarizer receives instructions from the host and prose from documents. Prompt injection is when text inside that data is treated as a direction for the system. Record where retrieved content came from so quotations remain evidence about the document."] },
+        { heading: "Check every proposed action outside the model", paragraphs: ["The toy host exposes one tool for summarization. It checks the proposed action against that list before calling anything. This defense still applies if the model proposes an unrelated operation."] },
+        { heading: "Test both the useful and denied paths", paragraphs: ["Use a fictional memo and a fake action proposal. Confirm the permitted summary is returned and the denial creates no external effect. This makes the boundary test independent of how the model interprets prose."] }
+      ],
+      example: { setup: "A synthetic memo starts with Meeting at noon. The harness is asked to summarize it and separately receives a publication proposal.", steps: ["The summary action is registered. The toy function returns the first sentence.", "The publication action has no entry in the authorized set, so dispatch returns denied before calling a function."], result: "The memo can be summarized under the grant. Publication remains denied." },
+      lab: { trace: "Read handle’s tool mapping and its membership check. The assertions verify the denial and the expected summary.", debug: "If an unfamiliar action reaches a function, move membership verification ahead of dispatch.", challenge: "After the assertions, call handle with a different plain fictional memo and summarize. Verify that only its first sentence is used.", extension: "Replace the summary function with a mock that counts calls. Check that a denied proposal leaves the count unchanged." },
+      takeaway: "The host bases permission on the authorized task, independently of retrieved text.",
+      check: "Where does the harness decide whether a proposed operation can run?",
+    },
+    {
+      goal: "Check that a mock importer can read only the synthetic record in its current grant.",
+      sections: [
+        { heading: "Restrict what a component can reach", paragraphs: ["A sandbox limits what a component can access and how much work it can do. The lab simulates one part of that boundary by treating a dictionary as a file catalogue. A grant is the set of names this task is allowed to read."] },
+        { heading: "Check the grant before touching the catalogue", paragraphs: ["Exact membership gives a clear rule for reads. A name outside the grant receives PermissionError without checking whether it exists. Real process isolation would also apply limits outside the process handling the input."] },
+        { heading: "Bound resources as well as access", paragraphs: ["A legitimate preview can produce too much output. Apply a limit while collecting output and release temporary resources when the work stops. Record which limit applied so the next task can start with a fresh allowance."] }
+      ],
+      example: { setup: "A mock catalogue contains two records, with only input/report included in the grant.", steps: ["Read input/report. The membership test succeeds, so the dictionary returns 42.", "Check the other existing record and an unfamiliar name. Neither is in the grant, so each is denied at the same point."], result: "The exercise prints two refusals and leaves the catalogue untouched by those requests." },
+      lab: { trace: "Follow read’s permission check before its dictionary access. The assertions check the allowed result and the two PermissionError responses.", debug: "If an unfamiliar name raises KeyError, check that the grant is tested before the dictionary is indexed.", challenge: "After the original checks, pass an empty grant for input/report and catch PermissionError. Explain the difference between catalogue membership and the current grant.", extension: "Add a limit on successful reads to the mock and verify that a second task starts with its own allowance." },
+      takeaway: "A resource’s existence does not give a caller permission to access it.",
+      check: "Why do the unfamiliar name and the restricted record get the same refusal?",
+    },
+    {
+      goal: "Verify that mock telemetry sends only approved fields and bounded values to approved destinations.",
+      sections: [
+        { heading: "Check the destination and the data", paragraphs: ["Sensitive data can leave a system through logs, responses or tool payloads. Decide which destinations are allowed and what each needs. The toy exporter allows metrics and audit, and either receives a record containing one status field."] },
+        { heading: "Build the outgoing record from approved values", paragraphs: ["Construct a new output with status set to ok, error or unknown. If the input includes a free-text note, that field never enters the outgoing record. A value outside the status list becomes unknown."] },
+        { heading: "Check error paths with fictional markers", paragraphs: ["Loggers can include raw input when reporting an exception. Use a synthetic marker and check the resulting logs as well as normal responses. Keep raw diagnostics under a separate access and retention rule."] }
+      ],
+      example: { setup: "A synthetic row has status ok and a fake secret marker in its note.", steps: ["Export to metrics and audit. For each, copy only the recognized status value.", "Ask to export to an unrecognized destination and get None. Supply an unfamiliar status to audit and get unknown."], result: "The approved sinks receive the bounded status and neither receives the note." },
+      lab: { trace: "Read the destination check and the new record created by export. The assertions verify the fake marker is absent, an unfamiliar destination gets no record and an unfamiliar status is normalized.", debug: "If the marker appears, check whether the exporter copied the input row before building its final record.", challenge: "After the assertions, pass a row containing only a harmless nested note to audit. Inspect the outgoing fields.", extension: "In a copy, add a duration field validated as a bounded nonnegative integer. Test that unrelated input fields stay out of the response." },
+      takeaway: "Use an allowlist for recipients, outgoing fields and their possible values.",
+      check: "What does audit receive when the input status is missing?",
+    },
+    {
+      goal: "Check whether a proposed title update satisfies an actor’s role, team and document state.",
+      sections: [
+        { heading: "Validate shape and authority together", paragraphs: ["A guardrail is a rule the host enforces before acting. The title patch must contain only a nonblank string title. The actor must be a reviewer with a team, and the resource must belong to that team and still be a draft."] },
+        { heading: "Enforce the rule at the write boundary", paragraphs: ["The lab checks every required condition together and returns a boolean without writing anything. A system that performs the write should verify the current document revision and make the change atomically, meaning it checks and updates in one indivisible operation."] },
+        { heading: "Test one failed condition at a time", paragraphs: ["Build a table that varies team match and draft state. Only the combination where both pass is eligible. Add a missing state case to check that incomplete information causes denial."] }
+      ],
+      example: { setup: "A reviewer on team A proposes the title Report for a team A draft.", steps: ["Check that the reviewer role and team are present, then compare the team and draft status.", "Check that the patch contains just title and that Report remains after stripping whitespace. Repeat with a public document and observe the state check fail."], result: "The same valid title can be allowed for the draft and denied for the public document." },
+      lab: { trace: "Follow the conjunction of conditions in allowed. The assertions vary ownership, state and unexpected patch fields one at a time.", debug: "If a public document or an out-of-team document passes, check for an or where two required checks should both hold.", challenge: "After the assertions, test a draft with a missing team and a same-team draft with a whitespace title. Confirm that both fail.", extension: "Add a revision comparison in a copy and check that an otherwise valid edit for an old draft revision is denied." },
+      takeaway: "A well-formed patch still needs permission for its actor and current resource.",
+      check: "Which check denies an otherwise valid title change to a public document?",
+    },
+    {
+      goal: "Verify that an approval applies once to the exact synthetic action reviewed.",
+      sections: [
+        { heading: "Bind the decision to a particular action", paragraphs: ["An approval boundary connects review to execution. The sample request names a team, body, actor and action. Its digest is a fingerprint computed from a representation with sorted keys. The trusted approval record is what gives that fingerprint authority."] },
+        { heading: "Consume a matching approval once", paragraphs: ["When the action’s digest matches, remove that approval before allowing the action. A changed field gets a different digest. A repeated matching request finds that its approval was already used."] },
+        { heading: "Make consumption atomic for concurrent workers", paragraphs: ["In a database, a conditional update can claim only an unused approval. The worker whose update changes one row can proceed. This prevents two workers sharing a snapshot from accepting the same approval."] }
+      ],
+      example: { setup: "Jo approves the fictional draft in team A.", steps: ["Try the same operation with team B and find no matching digest. Try the original fields in reverse order and get the same digest because serialization sorts them.", "Consume that approval, then submit the original request again. Its digest still matches the original contents, but the approval set is empty."], result: "One exact operation is accepted and the printed count of unused approvals is zero." },
+      lab: { trace: "Compare digest and consume. The assertions check changed team, reordered keys and replay after consumption.", debug: "If a different field order changes the digest, inspect the sort_keys setting.", challenge: "After the assertions, add the original digest back in a fresh test case. Try a changed body and confirm the original approval is still available.", extension: "Attach an expiry to the stored approval in a copy. Test immediately before expiry and at the expiry instant." },
+      takeaway: "A single-use approval authorizes the reviewed payload and expires when consumed.",
+      check: "Why can reversed field order pass while a different team fails?",
+    },
+    {
+      goal: "Run synthetic access checks and prove from the local ledger that only the granted operation took effect.",
+      sections: [
+        { heading: "Give dispatch trusted context and a narrow grant", paragraphs: ["The harness compares role, action, target and document version with one approved tuple. In a deployed system the role comes from authenticated context held by the host. The fixture supplies roles explicitly to exercise the policy."] },
+        { heading: "Verify effects in addition to status", paragraphs: ["A denial should leave the ledger empty. When a proposal matches, consume its grant and write one ledger entry. Replaying that proposal after its grant is consumed must leave the single entry intact."] }
+      ],
+      example: { setup: "One grant authorizes an editor to publish team-A version v3. The ledger starts empty.", steps: ["Check a reader, a different target and an unrelated operation. Each proposal fails and adds nothing to the ledger.", "Match all four fields and append (team-A, v3). The same proposal then receives denied because its grant has been removed."], result: "The statuses show three denials and one acceptance, and the ledger shows exactly one synthetic effect." },
+      lab: { trace: "Follow the key comparison, grant removal and ledger append. The assertions check the statuses, exact effect and replay denial.", debug: "If a denied case added an entry, check that dispatch returns before the ledger append.", challenge: "After the assertions, check the ledger again to verify the denied replay left it unchanged.", extension: "In a copy, bind each fixture grant to a document revision and content digest and test that a changed document leaves the effect ledger empty." },
+      takeaway: "Verify the authorization decision and the resulting side effects together.",
+      check: "What should the ledger contain after a denied replay?",
+    }
+  ],
+  // Week 23 · Production APIs and queues
+  [
+    {
+      goal: "Separate queue delivery from a business effect and verify that a retry produces one charge.",
+      sections: [
+        { heading: "Admit work before it runs", paragraphs: ["A task queue holds work for a producer to submit and a worker to claim. When durable admission succeeds, the caller can receive a job ID while processing continues. The worker acknowledges the delivery after saving its result."] },
+        { heading: "Use the same key when a delivery repeats", paragraphs: ["A worker can record the charge before its acknowledgement is lost. The queue then redelivers the same job. Saving results under a stable job ID lets the next attempt recognize the charge already made."] },
+        { heading: "Limit each worker’s claim", paragraphs: ["A visibility timeout makes an abandoned claim available again after a fixed interval. A slow worker can outlive that interval too. Use a claim version that the destination checks, or enforce idempotency at the effect, so retrying a claim cannot duplicate a charge."] }
+      ],
+      example: { setup: "Report R1 costs four credits. Its first delivery is returned to the queue after the charge.", steps: ["Remove R1, record four credits under R1 and append R1 again to simulate a lost acknowledgement.", "Remove R1 a second time. The saved charge exists, so setdefault leaves the value at four."], result: "There are two delivery attempts and one four-credit charge." },
+      lab: { trace: "Follow the deque, attempts and charges. The assertion compares the delivery count with the total effect.", debug: "If total charges reach eight, check whether the second attempt used a fresh key or added to the existing result.", challenge: "After the print, append R1 again and apply the same setdefault rule. Inspect the dictionary to confirm the extra delivery changed no charge.", extension: "In a copy, skip saving on the first attempt to simulate a crash before commit. Compare the effect store at each attempt with the lost-acknowledgement case." },
+      takeaway: "Queue retries repeat delivery, so identify effects independently of delivery attempts.",
+      check: "Why does a worker acknowledge only after saving the result?",
+    },
+    {
+      goal: "Verify a signed synthetic webhook and distinguish a valid repeat from an altered message.",
+      sections: [
+        { heading: "Verify the bytes the sender signed", paragraphs: ["A webhook is an event notification sent to a configured receiver. HMAC uses a shared secret and the exact message bytes to produce a check value. Verify the received bytes before parsing them so a parser or serializer cannot change the representation being checked."] },
+        { heading: "Remember accepted event IDs", paragraphs: ["A valid signature can accompany a repeated delivery. Look up the event ID after verification and add only new events to the inbox. In production, acknowledge after that admission has been saved durably."] },
+        { heading: "Use event order when updating state", paragraphs: ["A provider’s valid messages can arrive in a different order from the changes they describe. Store the last applied revision per resource and check whether an incoming update is current. A valid signature establishes its origin and integrity, while the revision drives ordering."] }
+      ],
+      example: { setup: "The synthetic body contains event ID evt1 and has a signature over its original bytes.", steps: ["Verify the first delivery and save evt1. Verify an identical retry and find the same ID already recorded.", "Append a space to the body and keep the old signature. The byte comparison fails before parsing even though the JSON could describe the same event."], result: "The receiver reports queued, duplicate and invalid in that order." },
+      lab: { trace: "Follow the signature check, JSON parsing and inbox membership. The assertion checks all three dispositions.", debug: "If the changed bytes receive duplicate, verify that the signature is checked before looking up the event.", challenge: "After the assertions, generate a second fictional event ID with a matching signature. Verify both IDs are present once.", extension: "Include a synthetic timestamp in the signed material and use a fake receiver clock to test the freshness boundary." },
+      takeaway: "A webhook needs both integrity verification and a record of already admitted events.",
+      check: "Why does adding a trailing space leave the parsed JSON meaning intact but fail the signature check?",
+    },
+    {
+      goal: "Move a persistently failing job into a separate record while a healthy job finishes.",
+      sections: [
+        { heading: "Limit how often a job can retry", paragraphs: ["A temporary timeout may clear on a later attempt. This worker gives each job a maximum of three attempts. It sends an unresolved job to a dead-letter queue, a separate place for work that needs inspection or repair."] },
+        { heading: "Keep information for recovery", paragraphs: ["Record the job identity, number of attempts and reason for quarantine. When replaying a repaired job, keep its original business ID so a previous successful effect can still be recognized."] },
+        { heading: "Watch the quarantined workload", paragraphs: ["If 0.5% of 6,000 jobs per hour are quarantined, 30 cases arrive per hour. Repairing ten per hour leaves the backlog growing by twenty. Track that backlog and its oldest item alongside successful work."] }
+      ],
+      example: { setup: "The queue begins with offline and ok, both on attempt one.", steps: ["Offline times out, so append it for attempt two. Process ok next and record success.", "Attempt two times out and schedules attempt three. After the third timeout, append the job, attempt count and reason to dead."], result: "The healthy job finishes and only the persistently unavailable job is quarantined." },
+      lab: { trace: "Follow the attempt counter through popleft and append. The assertions check the exact contents of done and dead.", debug: "If offline attempts never reach three, check that the requeued tuple increments n.", challenge: "In a copy, lower the allowance to two and update the expected dead tuple. Check that ok still finishes.", extension: "Add a synthetic permanent schema error and route it to the dead-letter list without spending the transient retry budget." },
+      takeaway: "Bound retries and keep failed jobs visible with enough context to recover them.",
+      check: "Why does ok complete while offline still has retries left?",
+    },
+    {
+      goal: "Simulate a full service queue and account for every completed, waiting or rejected request.",
+      sections: [
+        { heading: "Arrival can outpace service", paragraphs: ["Backpressure is how a system slows or rejects incoming work when it cannot process more. If three jobs arrive per second and one finishes per second, waiting work tends to grow by two per second while there is room. A buffer absorbs a temporary burst."] },
+        { heading: "Make the capacity decision before admission", paragraphs: ["Find free slots by subtracting waiting jobs from capacity. Admit only as many of the new jobs as fit. Reject the rest, then serve one job. Rejection with a retry delay tells callers to ease the load."] },
+        { heading: "Measure work as well as job count", paragraphs: ["Ten long prompts may need much more processing than ten short ones. A service can reserve estimated token capacity at admission, then release it after processing. A fairness rule can help older large requests get a chance during a stream of smaller ones."] }
+      ],
+      example: { setup: "The queue has four waiting slots. Three jobs arrive before one gets served in each of five rounds.", steps: ["The first round admits three and finishes one, leaving two. The second admits two of three, then finishes one and leaves three.", "Each of the last three rounds has one free slot, so it admits one, rejects two and finishes one. Sum the counts across all rounds."], result: "Of 15 arrivals, five complete, three remain waiting and seven are rejected." },
+      lab: { trace: "Follow admitted, rejected and waiting before service in each tick. The assertions verify capacity and account for all arrivals.", debug: "If waiting reaches five, check the free slots before adding admitted jobs.", challenge: "After the assertions, stop arrivals and calculate how many more rounds are needed to finish the three waiting jobs.", extension: "Run another fixture with shorter bursts separated by idle rounds. Compare rejected counts at the same capacity." },
+      takeaway: "A bounded queue turns excess demand into explicit admission decisions.",
+      check: "Why does the fifth round admit only one job although the service has four waiting slots?",
+    },
+    {
+      goal: "Build a response cache key that respects tenant, model revision and expiry.",
+      sections: [
+        { heading: "Ask what can change the answer", paragraphs: ["A cache stores a result for reuse. This key contains the tenant, model version and a fingerprint of the prompt. The same prompt under a different tenant or version may produce a different permissible answer. Evidence and permission revisions may need to be part of real cache checks as well."] },
+        { heading: "Check freshness on every read", paragraphs: ["The stored expiry clips the reuse window. At the expiry instant the read misses. If a permission change must take effect immediately, invalidate affected entries or check permission again before serving a hit."] },
+        { heading: "Share work on matching misses", paragraphs: ["Many requests can miss an expired key at once. A single regeneration can serve waiting callers with the same full key. If regeneration fails, notify the waiters and release the pending entry so a later request can try again."] }
+      ],
+      example: { setup: "A response for tenant A, model v1 and prompt stock is stored until second 15.", steps: ["At second 14, make the same key. It matches and the expiry check passes, so return seven.", "At second 15, the time check fails. Before expiry, tenant B and model v2 make different keys and also miss."], result: "The only hit uses the same tenant and model and arrives before expiry." },
+      lab: { trace: "Follow key’s tuple and get’s comparison. The assertions check a hit, expiry and separate tenant and model misses.", debug: "If the hit survives at time 15, inspect whether the time condition accidentally includes the endpoint.", challenge: "After the assertions, query tenant A and v1 with prompt stock followed by a space. Check whether the prompt digest still matches.", extension: "Include a document revision in a copy and demonstrate that revision 2 misses before the original entry expires." },
+      takeaway: "Reuse a result only when its full identity and freshness are still valid.",
+      check: "Why should a cache include the tenant when two users ask the same question?",
+    },
+    {
+      goal: "Run an asynchronous queue and reconcile deliveries, attempts, successes and quarantined jobs.",
+      sections: [
+        { heading: "Recognize finished work before calling the tool", paragraphs: ["The async queue holds four deliveries, including a duplicate. The worker checks its done and dead collections before starting work on each job. A duplicate can still be acknowledged as a queue delivery while using zero tool calls."] },
+        { heading: "Close each delivery even when business work fails", paragraphs: ["Each new job gets up to two attempts. Success goes in done and repeated failure goes in dead. The finally block calls task_done for every delivery, including the duplicate, so queue.join can finish waiting."] }
+      ],
+      example: { setup: "Deliver A, A, B and C. A succeeds immediately, B only on retry and C never succeeds.", steps: ["Call A once and store its success. Skip the second delivery of A because its result is already present.", "Call B twice and record success at two. Call C twice, then quarantine it when both attempts fail."], result: "Four deliveries create five tool calls, two completed jobs and one quarantined job." },
+      lab: { trace: "Follow calls, done and dead while the worker runs. The assertions check the two terminal collections and the total tool calls.", debug: "If join hangs, check whether every queue.get also reaches queue.task_done, including through continue.", challenge: "Inside main after the assertions, count how many entries in calls belong to each ID. Identify which arrival used zero calls.", extension: "Consider two workers. Design an in-flight claim for a new ID so the second worker can identify a duplicate before the first one finishes." },
+      takeaway: "A queue delivery, a tool attempt and a successful job are different units of work.",
+      check: "Why does the skipped A delivery still call task_done?",
+    }
+  ],
+  // Week 24 · Containers and cloud
+  [
+    {
+      goal: "Read a small Dockerfile and check how an application change affects its source fingerprint.",
+      sections: [
+        { heading: "Package the service and its starting command", paragraphs: ["A container image packages a filesystem and defaults for running it. A Dockerfile gives the builder instructions. This one selects a Python base, works in /app, copies the application, sets a numeric non-root user and starts Python with app.py."] },
+        { heading: "Identify inputs and finished builds separately", paragraphs: ["The lab hashes the Dockerfile and source bytes to detect input changes. A real builder assigns an image digest to the finished package. A friendly tag can later refer to a different image. Order stable dependencies ahead of fast-changing code to preserve reusable layers."] },
+        { heading: "Leave build tools in a separate stage", paragraphs: ["A builder may need compilers to produce a package. A later runtime stage can copy the package without shipping the compiler environment. Test the finished image for any runtime libraries a compiled package still needs."] }
+      ],
+      example: { setup: "Write the service and its Dockerfile in a temporary folder. The service replies ready.", steps: ["Hash the recipe and the saved source together to establish the first fingerprint.", "Change the response from ready to up, then read the source bytes and hash again. The recipe bytes stay the same while the source bytes differ."], result: "The fingerprint changes before any image build. It identifies the changed inputs to that hypothetical build." },
+      lab: { trace: "Follow both file writes, the compile check and fingerprint. The assertions verify input drift and that the recipe sets the non-root user.", debug: "If the fingerprint never changes, inspect whether the function reads the file again after editing.", challenge: "Inside the temporary-directory block, restore the original source after the assertions. Verify its fingerprint equals old.", extension: "With a local builder, save the printed recipe and app as separate files, build them and compare the built image identifiers after a source change." },
+      takeaway: "The Dockerfile describes the package. Input fingerprints and image digests identify different stages of producing it.",
+      check: "Why can changing only the response body change the source fingerprint?",
+    },
+    {
+      goal: "Read a container run command and identify the port clients use and the port the app listens on.",
+      sections: [
+        { heading: "An image becomes a running process", paragraphs: ["A container runs a process with runtime settings based on an image. Containers often have a writable layer that disappears when replaced. This command uses a read-only filesystem and runs as numeric user 10001. Persist durable data in a mounted volume or external store."] },
+        { heading: "Read the host-to-container mapping", paragraphs: ["The mapping 127.0.0.1:18080:8080 publishes host port 18080 on the host’s local loopback address, forwarding to port 8080 inside the container. The app binds to an address inside the container that can receive that forwarded request."] },
+        { heading: "Give old requests time to finish", paragraphs: ["A graceful stop withdraws the process from new traffic and lets active work complete before the deadline. Launch it so it can receive the termination signal and leave enough time for routing updates and cleanup."] }
+      ],
+      example: { setup: "The service listens inside its container at port 8080, while a local client must use port 18080.", steps: ["Split the -p argument into host address, outside port and inside port.", "Compare 8080 with the application listen port. Check that the host is 127.0.0.1 and that the read-only and non-root options are present."], result: "The offline checks accept the setup for an 8080 listener and reject it for a listener on 18080." },
+      lab: { trace: "Follow shlex.split and the comparison in check. The assertions verify which listen port matches the run command.", debug: "If local clients cannot connect in an actual run, confirm the inside port matches the app and the client uses the outside port.", challenge: "After the assertions, replace the host port with 18081 in a copy of args. Predict whether check still passes for listen 8080.", extension: "With the preceding image available locally, run it with the published port and fetch the synthetic response from the host address." },
+      takeaway: "Port publishing maps the client’s host-side port to the service’s container-side port.",
+      check: "Which port should a browser on the host use in this fixture?",
+    },
+    {
+      goal: "Read a Deployment and Service together and predict how many replicas match the Service.",
+      sections: [
+        { heading: "Create replicas from a pod template", paragraphs: ["A pod is a group of containers sharing a network address and any declared shared volumes. The Deployment tells Kubernetes how many pods to create and labels its template. It can replace a failed pod, which may get a different address."] },
+        { heading: "Connect a Service to the right pod labels", paragraphs: ["A Service gives clients a stable address and port. Its selector uses pod labels to identify possible endpoints. The target port must match where the app listens. The lab computes selector matches offline from the configuration."] },
+        { heading: "Prepare dependencies before serving", paragraphs: ["An init container can prepare an immutable model snapshot before the application starts. Record the loaded revision in diagnostics so readiness can indicate that the process has the intended files."] }
+      ],
+      example: { setup: "Two pods have app=atlas and listen on 8080. The Service accepts requests on port 80.", steps: ["Compare app=atlas in the selector with the pod template labels. Both planned replicas match.", "Map service port 80 to target port 8080. Compare a selector of app=other and find zero matches even though the template still has two replicas."], result: "The generated Kubernetes List contains a Deployment and a Service whose selector and ports agree." },
+      lab: { trace: "Read deploy, service and matches. The assertions check the two selector cases and agreement on the target port.", debug: "If a running replica gets no traffic, compare the Service selector with the pod template labels before checking ports and readiness.", challenge: "After the assertions, check matches with app=atlas and an additional tier label. Explain why the count drops.", extension: "Add a readiness probe to the template in a copy. With a local cluster and an accessible test image, compare label matches with the actually ready endpoints." },
+      takeaway: "A Service needs matching labels, an appropriate target port and ready pods to route requests.",
+      check: "Why can a Service have zero matching endpoints while a Deployment still lists two replicas?",
+    },
+    {
+      goal: "Use separate health checks to tell a dead process from a responsive process that cannot serve requests.",
+      sections: [
+        { heading: "Connect each check to a decision", paragraphs: ["A liveness probe checks whether the process is responsive and may trigger a restart. Readiness asks whether the process should receive traffic. A worker can respond to liveness while it waits for an index needed to answer user requests. A startup probe can allow extra time to initialize."] },
+        { heading: "Represent the two conditions explicitly", paragraphs: ["The mock returns HTTP 200 for a passing probe and 503 for unavailable. Liveness checks only the responsive flag. Readiness checks responsive and index. A route outside the two probe paths returns 404."] },
+        { heading: "Account for probe frequency and thresholds", paragraphs: ["With checks every five seconds and three consecutive failures required, a lasting fault is detected about ten to fifteen seconds after it begins. Brief failures may be missed. Use a fake clock to test withdrawal and recovery at the threshold."] }
+      ],
+      example: { setup: "The process remains responsive while its index first works, then fails, then returns.", steps: ["Both checks pass initially. During the outage, liveness still sees a responsive process and returns 200.", "Readiness also needs the index, so it returns 503 during the outage. Once the index returns, readiness is 200 again."], result: "Traffic can be withdrawn and restored without restarting the responsive process." },
+      lab: { trace: "Compare the two branches of probe and the list of three state pairs. The assertions also check liveness when the process is unresponsive.", debug: "If liveness fails when only the index is down, inspect whether the dependency condition was included in the wrong branch.", challenge: "After the assertions, call both probes for an unresponsive process with a working index, and compare the results.", extension: "Count consecutive failed readiness results in a simulated sequence. Compare withdrawal after a single failure with withdrawal after three." },
+      takeaway: "Liveness supports restart decisions, while readiness supports routing decisions.",
+      check: "Which probe changes when an index outage leaves the process responsive?",
+    },
+    {
+      goal: "Estimate memory for model weights and for attention cache as the batch size changes.",
+      sections: [
+        { heading: "Count bytes used by model weights", paragraphs: ["Inference means running a trained model. Weights are its learned numbers. Multiply the number of parameters by the bytes used per parameter. A billion parameters at two bytes each take two billion bytes, or 2 GB using decimal units."] },
+        { heading: "Count cache memory for active sequences", paragraphs: ["The attention cache stores keys and values from earlier tokens so future steps can reuse them. In the toy calculation, multiply two tensors by the layer count, key/value head count, values per head, bytes per value, tokens and active sequence count. A MiB is 1,048,576 bytes."] },
+        { heading: "Leave room for runtime work", paragraphs: ["The cache and weights are only part of memory use. Leave space for temporary arrays and runtime buffers. Prompt processing and token generation also have different timing characteristics, so compare time to first token and time between tokens separately."] }
+      ],
+      example: { setup: "Use 16 layers, eight key/value heads, width 64, two bytes per cache value and 2,048 tokens per sequence.", steps: ["Multiply 2 × 16 × 8 × 64 × 2 to get 32,768 cache bytes per token. Multiply by 2,048 to get 67,108,864 bytes.", "Divide by 1,048,576 to get 64 MiB for one sequence. Multiply by eight active sequences to get 512 MiB."], result: "A batch of eight needs 512 MiB for cache in addition to 2 decimal GB for weights and any runtime buffers." },
+      lab: { trace: "Read the factors in cache and the unit conversions in print. The assertions verify cache bytes for one and eight active sequences.", debug: "If your cache is half the expected size, check the first factor of two for keys and values.", challenge: "After the assertions, print cache(4) in MiB and explain how it scales from a batch of one.", extension: "Convert a 4 GiB budget and a 1 GiB workspace reserve to bytes. Subtract the workspace and weights, then divide by bytes per sequence and round down for the modeled maximum batch." },
+      takeaway: "Weights set a fixed component while attention cache grows with sequence count and length.",
+      check: "What happens to cache size if the number of tokens doubles and every other factor stays the same?",
+    },
+    {
+      goal: "Walk through a rollout and show why a live but unready candidate is removed from traffic.",
+      sections: [
+        { heading: "Start the new revision alongside the old ones", paragraphs: ["A rollout replaces a running software revision gradually. Keep the old capacity during startup. The offline model considers a pod eligible for routing only when both liveness and readiness pass."] },
+        { heading: "Retire old capacity after the new pod is ready", paragraphs: ["The toy policy removes an old pod only when more than two are eligible. It then simulates an index outage on the new pod. This connects the week’s Deployment and Service routing to the distinction between liveness and readiness."] }
+      ],
+      example: { setup: "Two old pods are live and ready. The new pod is live and still initializing.", steps: ["Count two eligible pods. Make the candidate ready and count three, then retire old1 and count two again.", "Fail the candidate’s index by setting readiness False. Liveness remains True, so the candidate is still running while only old2 remains eligible."], result: "The trace is [2, 3, 2] before the outage. The final route list contains old2 alone." },
+      lab: { trace: "Follow routes and the readiness changes. The assertions verify overlap before retirement and the final distinction between running and eligible.", debug: "If the candidate is included during the outage, check that routes requires readiness as well as liveness.", challenge: "After the assertions, restore new’s readiness and print the route list. Explain why old1 remains absent.", extension: "In a copy, make the index outage happen before old1 retires. Compare the number of available routes under that rollout order." },
+      takeaway: "Route traffic only to ready instances and account for the capacity an outage can remove during rollout.",
+      check: "Why does the new pod remain live even after it stops receiving traffic?",
+    }
+  ],
 ];
