@@ -3651,4 +3651,886 @@ const lessonCopy = [
       check: "Why does the new pod remain live even after it stops receiving traffic?",
     }
   ],
+
+  [
+    {
+      goal: "Set up a repeatable gate that checks whether a proposed code change preserves the score parser’s behavior.",
+      sections: [
+        { heading: "Check the boundary first", paragraphs: ["Continuous integration (CI) means running automated checks on proposed changes. Run the same script with the same dependency versions in a fresh environment so results can be repeated. Start with unit tests, which isolate one operation, such as whether `accept` allows the limits 0 and 100."] },
+        { heading: "Make wrong results fail the job", paragraphs: ["An evaluation compares outputs against expected answers across examples. Put quick checks first and record which examples fail. A job runner reads the exit status. `raise SystemExit(\"evaluation failed\")` gives it a failing status when any evaluation example disagrees."] },
+        { heading: "Do not mistake retries for a fix", paragraphs: ["A flaky test can fail on unchanged code. If 100 independent checks each pass 99% of the time, the chance they all pass is 0.99 raised to 100, about 37%. Preserve inputs and random seeds and use a controllable clock for time-dependent checks."] }
+      ],
+      example: { setup: "The input must be a Python integer from 0 through 100. Evaluate True, 101, 45, and the string \"4\".", steps: ["Use `type(value) is int` to reject True and \"4\". The range rejects 101 and allows 45.", "Compare the four results with False, False, True, and False. Divide four matches by four cases."], result: "The evaluation prints 1.0. The gate found agreement on every supplied case." },
+      lab: { trace: "Read the first assertion, then follow the comparisons and exit status.", debug: "Run Python without the `-O` option, which removes assertions.", challenge: "Save the file as verify.py using the Week 1 terminal setup and replace the type check with `isinstance(value, int)`. Predict which case drops the score to 0.75 and why the script exits.", extension: "Use the original version in a CI job that runs `python3 verify.py`. Print each failed input before exiting to make failures diagnosable." },
+      takeaway: "Give each check an expected result and make disagreement fail the CI job.",
+      check: "Why does True need its own evaluation case?",
+    },
+    {
+      goal: "Follow one tested build through staging and verify that its approval covers the exact bytes released.",
+      sections: [
+        { heading: "Build the candidate once", paragraphs: ["Continuous delivery keeps a tested build ready to release. A build artifact is the packaged result of building the code. Copy it to staging, a test environment that resembles the live service, and promote the same bytes when approval arrives."] },
+        { heading: "Compare the identities", paragraphs: ["A digest is a fixed-length fingerprint of bytes. `sha256(...).hexdigest()` returns it as text. An approval in this lab names that digest. Changing even one byte makes the original approval unusable."] },
+        { heading: "Watch a small share of live traffic", paragraphs: ["A canary gives the candidate a small share of requests while the current version continues serving others. With a 5% share and 1,000 daily requests, expect about 50 canary requests. Even zero failures in 50 trials leaves a rough 95% upper bound near 3/50, or 6%, under an independent-trial model."] }
+      ],
+      example: { setup: "The artifact is `b\"service build 17\"`. The prefix `b` marks bytes. Its digest has already been approved.", steps: ["When tests fail, return \"failed\" before examining approval. When tests pass on the original bytes, their fingerprint matches and the result is \"live\".", "Append the byte `b\"x\"` to the binary. Its digest changes. Compare it against the original digest and leave it \"staged\"."], result: "The modified build stays staged because the recorded approval covers a different candidate." },
+      lab: { trace: "Trace the test gate and digest comparisons. The assertions cover failure, changed bytes, and matching approval.", debug: "When fingerprints differ unexpectedly, compare the artifact contents for changed metadata or dependencies.", challenge: "After the assertions, write a small staging check that computes the digest of reported running bytes. Try the original and modified artifacts against `digest`.", extension: "Add a test, package, and stage sequence to your pipeline and pass the same artifact between stages." },
+      takeaway: "Promote the tested artifact by its digest so approval travels with the correct bytes.",
+      check: "Where does a passing candidate stop if its approval is None?",
+    },
+    {
+      goal: "Read a proposed infrastructure change by comparing the resources running now with the desired configuration.",
+      sections: [
+        { heading: "Name resources before comparing them", paragraphs: ["Terraform manages infrastructure, such as networks and compute services, from configuration. A resource address identifies one managed object. State stores the link between the address and that object. A plan compares the current situation with the desired configuration before changes are applied."] },
+        { heading: "Check every address", paragraphs: ["A key only in the desired data means create. A key only in current data means delete. A shared key with a changed value means update in this simulation. Real providers can require replacement for some updates, so review proposed destructive changes before proceeding."] },
+        { heading: "Review the actual plan", paragraphs: ["Someone may change the infrastructure after a plan is saved. A fresh plan can then include different operations, so compare the changes again before using it. Coordinate writes to the same state to avoid two operators changing the same resources independently."] }
+      ],
+      example: { setup: "Current has notes v1 and temp old. Desired has notes v2 and index new.", steps: ["Inspect the three distinct addresses. The index is absent from current, and temp is absent from desired.", "Compare the two notes values. Record create for index, delete for temp, and update for notes. Compare desired to itself and find no differences."], result: "The first plan lists three changes. The second shows what an empty plan looks like after convergence." },
+      lab: { trace: "Follow the union of dictionary keys in `plan`. The assertions verify the three operations and the empty plan.", debug: "If everything looks new, inspect which current dictionary or Terraform state was selected and check any renamed addresses.", challenge: "After the assertions, call `plan(current, {\"notes\":\"v1\",\"temp\":\"old\",\"index\":\"new\"})` and predict the one operation.", extension: "Try a local `terraform_data` resource. Compare a plan before changing its input, after changing it, and after applying that change." },
+      takeaway: "Stable addresses let a plan distinguish an update from a creation and deletion.",
+      check: "What happens if you rename notes to records while keeping the value v1?",
+    },
+    {
+      goal: "Choose a model version using comparable measurements and identify the exact files that produced them.",
+      sections: [
+        { heading: "Record the model and its evidence", paragraphs: ["A model registry tracks model files and their evaluation information. Save an artifact digest as in Continuous delivery this week, plus the code revision, dataset version, and measured score. This lab writes the records as JSON text and reads them back."] },
+        { heading: "Compare on the same benchmark", paragraphs: ["A benchmark is a fixed evaluation task set with a scoring method. Filter by the dataset before ranking. Keeping the method and data fixed makes the score difference interpretable."] },
+        { heading: "Look at groups that matter", paragraphs: ["On 100 common cases and 10 rare ones, model A gets 90 and 8 correct. Model B gets 95 and 4 correct. The overall count rises from 98 to 99 but rare-case accuracy falls from 80% to 40%. Keep group results beside the headline score."] }
+      ],
+      example: { setup: "Versions 1, 2, and 3 score 81, 86, and 90. Their dataset labels are A, A, and B.", steps: ["Filter by `dataset == \"A\"`. Keep versions 1 and 2.", "Compare scores 81 and 86. Version 2 wins by five points. Look up its digest and code revision r7 to identify the associated model file and code."], result: "Version 2 leads the comparison on A. Version 3 needs a result on A to join that comparison." },
+      lab: { trace: "Inspect the dictionaries before and after the JSON round trip. The assertions check the selected version and count three distinct digests.", debug: "If version 3 wins, check that the dataset filter runs before `max`.", challenge: "After the assertions, append a version 4 dictionary on dataset A with score 85 and a distinct digest. Run the selection again and compare the winner.", extension: "Add two named group scores to each A record and compare group winners before choosing a release." },
+      takeaway: "A score is useful for promotion when the registry also records what produced it.",
+      check: "What extra result would allow you to compare versions 2 and 3 fairly?",
+    },
+    {
+      goal: "Apply a rollout stop rule and check whether the previous version can still read the stored data.",
+      sections: [
+        { heading: "Set the floor before rollout", paragraphs: ["A rollout sends traffic to a new version. Decide in advance which probe results count as acceptable, as in Continuous delivery this week. Here 95% or more keeps v2."] },
+        { heading: "Check whether the old version can read the records", paragraphs: ["Rollback means returning traffic to an earlier version. A schema defines how records are laid out. Version 1 reads schema 1, so the lab pauses when the success rate is too low and the records already use schema 2."] },
+        { heading: "Plan for changes to records", paragraphs: ["If an invoice gains a new required field, old writers may omit it and old readers may reject a new encoding. A staged migration keeps readers compatible during the transition, then removes the older form after the fallback window closes."] }
+      ],
+      example: { setup: "Version 2 passes 91 of 100 probes, and stored data may use schema 1 or schema 2.", steps: ["Calculate 91 ÷ 100 = 0.91. That falls below the 0.95 floor.", "For schema 1, choose v1 because it can read the records. For schema 2, select \"pause for repair\" because v1 cannot read it."], result: "The same probe failure calls for different actions depending on stored data compatibility." },
+      lab: { trace: "Follow both conditions in `decide`. The assertions cover the exact floor, a compatible rollback, and an incompatible one.", debug: "If 95 wins returns v1, check that the comparison includes equality.", challenge: "After the assertions, use `decide(94,100,2)` and `decide(95,100,2)`. Explain the different outcomes.", extension: "Sketch a migration in which v1 and v2 can read the same records and name the point beyond which v1 is no longer a fallback." },
+      takeaway: "A safe rollback requires a version that can serve the data as it exists now.",
+      check: "Why do the same 91 passing probes lead to two possible actions?",
+    },
+    {
+      goal: "Trace build2 from CI through a registry into a rollout, and explain why v1 stays live.",
+      sections: [
+        { heading: "Check before creating the release record", paragraphs: ["Continuous integration supplies the test result. The offline evaluation, called `gold` here, supplies examples with known outcomes. The pipeline blocks a failed test, an empty evaluation, or a fraction below 0.90."] },
+        { heading: "Stage by digest and watch probes", paragraphs: ["Continuous delivery and the Model registry lesson explain why the code stores the artifact digest and stage together. A probe checks the running service. A failed probe gate marks the candidate reverted. The example keeps the old v1 live, as in Rollback."] }
+      ],
+      example: { setup: "Tests pass, 19 of 20 offline tasks pass, and eight of ten rollout probes pass.", steps: ["Calculate 19 ÷ 20 = 0.95. That clears the first gate, so record v2 as staged with the digest of build2.", "Calculate 8 ÷ 10 = 0.80. That misses the rollout gate, so mark v2 reverted and return v1."], result: "The output is \"v1 reverted\". The registry keeps the rejected build’s evidence while v1 continues serving." },
+      lab: { trace: "Trace the test gate, the digest record, and the probe gate. The assertions cover a failed test and verify the states of both versions after a reverted rollout.", debug: "If v1 becomes retired during a failed rollout, inspect whether its stage was changed before checking probes.", challenge: "After the assertions, run `pipeline(\"v3\", b\"build3\", True, [1]*9+[0], [1]*9+[0])`. Print the stages for v1 and v3 and explain why an exact 90% passes both gates.", extension: "Run another case with an empty `gold` list. Show that no registry entry was created for that name." },
+      takeaway: "Keep test, identity, and rollout evidence linked so you can explain why a candidate reached or left production.",
+      check: "Which gate separates a blocked run from a reverted rollout?",
+    },
+  ],
+  [
+    {
+      goal: "Estimate how many requests per second a service can handle as workers are added.",
+      sections: [
+        { heading: "Add workers that do the same work", paragraphs: ["Horizontal scaling means adding worker processes or machines. If each worker handles 30 requests per second, two identical workers can handle 60 requests per second when work is evenly shared and their dependencies keep up."] },
+        { heading: "Find the shared limit", paragraphs: ["Workers in this lab share one database that can handle 85 requests per second. The smaller of worker capacity and database capacity sets the service limit. This shared bottleneck explains why adding more workers can stop helping."] },
+        { heading: "Allow for time to start workers", paragraphs: ["An autoscaler adds workers as load rises, but new workers take time to become ready. If 40 extra requests arrive per second for 90 seconds, up to 3,600 accumulate when there is no spare capacity. Extra capacity above the arrival rate is needed to drain the queue."] }
+      ],
+      example: { setup: "Try one, two, and four workers, with 30 requests per second each and a database limit of 85.", steps: ["One worker offers 30, two offer 60, and four offer 120 requests per second. Cap each at 85 to get 30, 60, and 85.", "Compute (85 − 60) ÷ 60 × 100 to get about 41.7%."], result: "Four workers increase throughput by 41.7% over two. The database limits any increase beyond 85 requests per second in this model." },
+      lab: { trace: "Follow `min(30*workers,85)`. The assertions check the three capacities and the same cap with eight workers.", debug: "If four workers appear to serve 120 requests per second, check that the database limit is included.", challenge: "After the assertions, print `capacity(3)` and explain whether the third worker already reaches the database limit.", extension: "In a copy, raise the database limit to 150 and update the expected results. Find the smallest worker count that reaches the new limit." },
+      takeaway: "Treat worker and shared-resource limits as separate constraints.",
+      check: "How many extra requests per second does the third worker add?",
+    },
+    {
+      goal: "Walk through a circuit breaker that pauses calls to a failing dependency and tests whether it has recovered.",
+      sections: [
+        { heading: "Stop calling during cooldown", paragraphs: ["A dependency is another service the current service calls. A circuit breaker records consecutive failures and opens at a threshold. While open, it returns promptly instead of calling the dependency over and over."] },
+        { heading: "Test recovery with a probe", paragraphs: ["Cooldown is the time to wait before making another call. At the deadline the lab tries one operation as a probe. A success clears the failure count. A failure extends the wait. Like Week 25’s Continuous integration example, predictable test inputs make it possible to check the boundary."] },
+        { heading: "Choose thresholds using enough traffic", paragraphs: ["Two consecutive failures carry different weight in a busy and quiet service. A rolling fraction divides failures by calls over a recent window. Require a minimum count before acting on the fraction so a single failure does not dominate."] }
+      ],
+      example: { setup: "Two calls fail at seconds 0 and 1. The cooldown is five seconds.", steps: ["After the second failure, compute `until = 1 + 5` to get second 6. At second 3, return \"open\" before invoking the operation.", "At second 6, `now < until` is false. Call the probe. A success clears the counter and returns \"recovered\"."], result: "The dependency receives no call at second 3. The successful probe makes the service eligible for ordinary calls again." },
+      lab: { trace: "Read `Breaker.call` in order. The second-3 assertion uses `lambda: 1/0` so it would raise an error if actually invoked.", debug: "If the probe at 6 is still blocked, compare the current time and deadline using strict less-than.", challenge: "After the assertions, use a new `Breaker` with failures at 0, 1, and 6. Print `until` after the failed probe and try a successful operation at 11.", extension: "Compare a burst of failures with one isolated failure and explain which one reaches the threshold." },
+      takeaway: "A breaker trades short-term rejections for fewer calls to an unhealthy service.",
+      check: "What deadline follows a failed probe at second 6?",
+    },
+    {
+      goal: "Use a burst simulation to tell saturated throughput apart from rising request latency.",
+      sections: [
+        { heading: "Put requests into waves", paragraphs: ["Latency measures the wait from arrival to completion. A burst sends many requests at once. Each of the ten slots can finish one request every 20 milliseconds (ms), so requests beyond the first ten wait for later waves."] },
+        { heading: "Read p95 and throughput together", paragraphs: ["p95 is a high-end latency measure. Sort the latencies and count up to 95% of the request count, rounded up. Throughput divides completed requests by elapsed seconds. Both measures matter because a busy system can keep its output rate steady while the queue grows."] },
+        { heading: "Separate startup from steady traffic", paragraphs: ["Connection setup, model loading, and filling caches can slow the early part of a real run. Measure warmup, steady operation, and recovery separately so the reported numbers have a clear meaning."] }
+      ],
+      example: { setup: "Ten slots handle a burst of 50 requests in groups of ten.", steps: ["Five waves finish at 20, 40, 60, 80, and 100 ms. The nearest-rank position is the 48th request, rounded up from 47.5, in the last wave.", "Convert 100 ms to 0.1 seconds. Divide 50 by 0.1 to get 500 requests per second."], result: "The p95 is 100 ms even though throughput equals the 500 requests per second from the smaller burst of 20." },
+      lab: { trace: "Read `i//slots` as integer division and note that Python list indexes start at zero. The assertion checks both metrics for all three bursts.", debug: "If p95 appears in the wrong wave, check that the code subtracts one from the rank for list indexing.", challenge: "After the assertion, call `burst(21)` and predict both numbers. The 20th completion lands in wave two even though the last completion lands in wave three.", extension: "Call `burst(50, slots=20)` and compare the new latency and throughput with the ten-slot baseline." },
+      takeaway: "Use a tail latency measure alongside throughput to see waiting that an output rate can hide.",
+      check: "Why do the 20- and 50-request bursts have the same throughput?",
+    },
+    {
+      goal: "Turn a service-level objective into a failure budget and measure how fast a traffic slice spends it.",
+      sections: [
+        { heading: "Choose the target, unit, and window", paragraphs: ["A service-level objective (SLO) is a measurable reliability target over a stated period. A request-based target of 99.9% success allows 0.1% failures. An error budget is the number of failures that fit inside that allowance."] },
+        { heading: "Compare the observed fraction with the allowance", paragraphs: ["The burn rate divides the observed failure fraction by the permitted failure fraction. A burn rate of 3 means the slice spends budget three times as quickly per request as the target allows. Python’s `Fraction` represents ratios exactly here."] },
+        { heading: "Should you count requests or minutes?", paragraphs: ["A five-minute outage can affect very different numbers of users at midnight and at peak traffic. A time-based target measures the same outage length in both periods. A request-based target counts the effects per request."] }
+      ],
+      example: { setup: "The window has 100,000 requests. A slice of 10,000 requests has 30 failures.", steps: ["Subtract 99.9% from 100% to get a 0.1% allowance. Multiply by 100,000 to get 100 failures, then subtract 30 to get 70 left.", "Divide 30 by 10,000 to get 0.3%. Divide 0.3% by 0.1% to get a burn rate of 3."], result: "The slice used 30% of the budget in 10% of the window’s traffic." },
+      lab: { trace: "Read the two `Fraction` calculations. The assertions check a budget of 100 and burn rate of 3.", debug: "If the burn rate looks like 0.003, you calculated the observed failure fraction and still need to divide by the allowance.", challenge: "After the assertions, calculate the burn rate with `Fraction(15,10000)/(1-target)` and compute the remaining window budget assuming only these failures.", extension: "Compare the same incidents under a request-based SLO and a target measured in minutes using a stated time window." },
+      takeaway: "Always state the target, denominator, and period when reporting budget use.",
+      check: "What is the burn rate when the observed failure fraction equals the allowance?",
+    },
+    {
+      goal: "Decide whether a previous response can be reused for a similar request within the same team and policy revision.",
+      sections: [
+        { heading: "Keep the cache within its allowed context", paragraphs: ["A cache stores a result for later reuse. A semantic cache tries to match requests by meaning. This lab uses a simpler word-overlap proxy. It checks the team and revision first because the same wording can have a different authorized answer in another context."] },
+        { heading: "Measure overlap after the context check", paragraphs: ["A set stores unique items. Splitting the request on whitespace supplies the words to put in it. Jaccard similarity divides the number of shared words by the number of distinct words in either request. The result must reach 0.6 unless the text matches exactly."] },
+        { heading: "Test for wrong reuse", paragraphs: ["Precision measures correct reuse decisions divided by all reuse decisions. Recall measures correct reuse decisions divided by all valid opportunities to reuse. Record examples where shared words hide a meaning change, since a high hit rate can still include wrong answers."] }
+      ],
+      example: { setup: "The stored entry is for team A, revision 3, with the request \"reset account password\". Lookup receives \"reset password\".", steps: ["Check A and 3 against the entry’s first two fields. The context passes.", "Count two shared words and three distinct words. Compute 2 ÷ 3, about 0.67, which exceeds 0.6."], result: "The returned response is \"open settings\". Sending the same text with revision 4 returns None, meaning there is no usable cache hit." },
+      lab: { trace: "Follow the tuple slice `entry[:2]` and the set operators `&` for intersection and `|` for union. The assertions check a hit and two context misses.", debug: "If another team gets a response, check that the context guard runs before text comparison.", challenge: "After the assertions, call `lookup(\"A\",3,\"password account locked\")`. Work out the overlap and predict the result.", extension: "Develop two sample pairs with similar words but different intent. Inspect whether the threshold would preserve the intended reuse decision." },
+      takeaway: "Context agreement and similarity are separate requirements for safe reuse.",
+      check: "Why does an exact text match still miss when the policy revision changes?",
+    },
+    {
+      goal: "Trace a service outage and compute how breaker and cache decisions affect the success fraction.",
+      sections: [
+        { heading: "Check the breaker before the origin", paragraphs: ["The origin is the usual source of the response. The Circuit breaker lesson explains why failures temporarily stop calls to it. Here the second failed call starts a three-second cooldown. `enumerate` supplies each request’s second and key."] },
+        { heading: "Use available fallback and count successes", paragraphs: ["The Semantic caching lesson separates a stored reply from a miss. This lab uses exact keys and has a stored reply only for A. As in SLO, divide successful requests by all requests to measure availability for this sample."] }
+      ],
+      example: { setup: "Requests arrive with keys A, A, B, A, A, A at seconds 0 through 5. The origin recovers at second 4.", steps: ["At seconds 0 and 1, origin calls fail and both A requests use the cache. The second failure sets `until = 1 + 3 = 4`.", "Seconds 2 and 3 skip the origin. B misses and A hits the cache. At seconds 4 and 5 the origin succeeds. Count the four origin calls and five usable responses."], result: "The success fraction is 5 ÷ 6, displayed as 0.833. The B request is the only one without a usable response." },
+      lab: { trace: "Follow the cooldown condition, the cache branch, and the final division. The assertions check attempted call times, three cache hits, and five successes.", debug: "If second 4 never calls the origin, check that the deadline comparison is `t >= until`.", challenge: "In a copy, add `\"B\": \"approved snapshot B\"` to `cache` before the loop. Update the expected cache hits to four and successes to six, then compare the provider call times.", extension: "Change the cooldown to four seconds in another copy. Write down the predicted provider times and outcomes before replacing the original expectations." },
+      takeaway: "Caching and a breaker can preserve some responses during a dependency outage, and the measured success fraction shows the remaining gap.",
+      check: "Why does adding a cached B response change the success fraction without changing the call times?",
+    },
+  ],
+
+  [
+    {
+      goal: "Trace how an API gateway identifies a caller, checks a route, and enforces a shared quota.",
+      sections: [
+        { heading: "Check who and where first", paragraphs: ["An API gateway is the front door for requests. It uses a credential token to identify a tenant, an organization sharing the service. Then it checks the requested path, such as /query or /jobs. The lab uses a fixed token lookup to model this order."] },
+        { heading: "Count requests by tenant and time window", paragraphs: ["A quota limits how often a tenant can call. Divide seconds by ten using integer division to identify fixed windows. Both paths draw from the same quota. A permitted call returns HTTP status 200, a missing credential 401, an unknown path 404, and a quota rejection 429."] },
+        { heading: "Pass the time limit downstream", paragraphs: ["A caller with a two-second deadline has 1.7 seconds left after 300 ms of gateway work. Passing along the remaining time and a cancellation signal lets the backend stop work the caller no longer needs."] }
+      ],
+      example: { setup: "Tenant A calls /query at second 1 and /jobs at seconds 2 and 9. It calls /query again at second 10.", steps: ["The first two calls share key (A, 0), incrementing its count from 0 to 2. Reject the call at second 9 because that key has reached the cap.", "At second 10, integer division gives window 1. The new key starts at zero and admits the call."], result: "The statuses are 200, 200, 429, and 200. The last request succeeds because the window changed." },
+      lab: { trace: "Follow `route` from token check to count. The assertions cover cross-route sharing, the window boundary, and an unfamiliar token.", debug: "If /query and /jobs have separate quotas, inspect whether path was included in `key`.", challenge: "After the assertions, call `route(\"demo\",\"/missing\",11)` and inspect `counts[(\"A\",1)]` before and after.", extension: "Use a fresh `counts` and try valid calls at seconds 8, 9, 10, and 11. Explain how four calls can fit around a window boundary." },
+      takeaway: "Authorization, route checks, and rate limits answer different questions at the gateway.",
+      check: "Why does a failed path lookup leave the tenant’s quota untouched?",
+    },
+    {
+      goal: "Compare distributing by turn with distributing by the number of requests still running.",
+      sections: [
+        { heading: "Distribute the work", paragraphs: ["A load balancer assigns requests to backend servers. This shares work across workers as in Week 26’s Horizontal scaling lesson. Round-robin rotates through servers in order without considering how long their earlier jobs take."] },
+        { heading: "Count jobs that are still running", paragraphs: ["Least-connections here picks the server with the fewest active jobs. First remove jobs that end at or before the arrival time. Resolve a tie by choosing the lower server index, as Python’s `min` does in this simulation."] },
+        { heading: "Keep track of state held on one worker", paragraphs: ["Session affinity routes a particular client back to the same worker. It can make a local cache useful between calls. A busy client can make load uneven, and moving it to another worker loses state held only on the first."] }
+      ],
+      example: { setup: "A ten-second job arrives at second 0, then three one-second jobs arrive at seconds 1, 2, and 3.", steps: ["Both policies start on server 0 and send the second arrival to server 1. At second 2, server 1 has finished and server 0 is still busy.", "Round-robin sends that third job to server 0 and the fourth to server 1. Least-connections assigns both remaining jobs to server 1 after removing completed jobs."], result: "The paths are [0, 1, 0, 1] and [0, 1, 1, 1]. The second policy takes active work into account." },
+      lab: { trace: "Read the end-time filter and then follow each policy. The assertions check assignments for both policies.", debug: "If a one-second job still counts as active one second later, inspect the strict comparison `end > t`.", challenge: "In a copy, change the durations to `[10,2,1,1]`. Track the active counts at second 2 and update the expected paths before running.", extension: "Add a third server and compare both policies on the same arrivals." },
+      takeaway: "A balanced number of assignments can still leave uneven active work.",
+      check: "What happens when the policy needs to break a tie between busy servers?",
+    },
+    {
+      goal: "Read a replicated job status without going back to a version older than the client can accept.",
+      sections: [
+        { heading: "Understand primary and follower copies", paragraphs: ["A replica is a copy of stored data. The primary holds the newest update in this example. A follower applies changes later and can still say queued while the primary says done. A revision number identifies the order of changes."] },
+        { heading: "Ask for a minimum revision", paragraphs: ["The client asks for a copy at or above a revision it requires. Try the follower first and then the primary. If neither qualifies, return None. A follower should apply only newer updates so a late message cannot undo progress."] },
+        { heading: "Think about overlapping replica sets", paragraphs: ["A quorum is a minimum number of replicas that participate. With three replicas, a read set of two and a write set of two must share one replica. Under a suitable protocol, the read can use revision numbers to identify the newest acknowledged value it received."] }
+      ],
+      example: { setup: "The primary is (2, \"done\") and the follower is (1, \"queued\"). A client requires revision 2.", steps: ["Check the follower’s revision. Because 1 is below 2, continue to the primary and take (2, \"done\").", "Apply revision 2 to the follower, then compare a late revision 1 against the new 2. Skip the older message."], result: "The follower ends at (2, \"done\"). The client sees an acceptable result before the follower catches up." },
+      lab: { trace: "Trace `read` and the update loop. The assertions test a stale but acceptable read, a read requiring the primary, a missing revision, and forward-only updates.", debug: "If the follower returns to queued, look for a missing version comparison or a reversed inequality.", challenge: "After the assertions, call `read(2)` and explain why the follower now satisfies it.", extension: "In a copy, add a revision 3 status to the update loop. Write down the follower’s expected final revision and adjust the final assertion." },
+      takeaway: "Version checks let replicas tolerate delay and old messages while honoring a client’s minimum revision.",
+      check: "Before synchronization, what would a client requiring revision 3 get?",
+    },
+    {
+      goal: "Estimate the fraction of requests that remain usable when a dependency fails.",
+      sections: [
+        { heading: "Identify what must work", paragraphs: ["Availability measures how often a service can deliver an acceptable outcome. In this example, the database is required to establish access and the provider is required for a fresh answer. Assuming independent success probabilities, multiply them to estimate the chance that both work."] },
+        { heading: "Count fallback only where allowed", paragraphs: ["Use the cache only if the database works and the provider fails. Week 26’s Semantic caching lesson explains why reuse must satisfy the request’s context. Add the chance of acceptable fallback to the provider success probability before multiplying by database availability."] },
+        { heading: "Repair time matters too", paragraphs: ["If a component runs an average of 990 hours before a failure and takes 10 hours to repair, expected uptime is 990 ÷ 1,000 = 99%. Cutting repair time to five hours raises that fraction to about 99.5%."] }
+      ],
+      example: { setup: "The database and provider each succeed 99% of the time. An acceptable cache covers half of provider failures.", steps: ["Without fallback, calculate 0.99 × 0.99 = 0.9801.", "With fallback, add 0.01 × 0.5 to the provider success fraction, then multiply 0.995 by 0.99 to get 0.98505."], result: "The estimated usable fraction rises from 98.01% to 98.505%. Database failures still make responses unavailable." },
+      lab: { trace: "Read the ordered branches in `serve` and compare `base` with `degraded`. The assertions cover the authorization dependency and acceptable fallback.", debug: "If an unavailable database is followed by a cache serving a response, check that the database branch runs first.", challenge: "After the assertions, estimate availability if only one quarter of provider failures have acceptable cache coverage. Then call `serve(True,False,False)` to check one uncovered case.", extension: "Sketch an outage that brings both dependencies down together and explain why the independence assumption needs to be rechecked." },
+      takeaway: "Estimate availability from complete request paths and count fallback only when it is usable.",
+      check: "What limits availability even with a cache that covers every provider failure?",
+    },
+    {
+      goal: "Update a job view safely when event messages can arrive more than once or out of order.",
+      sections: [
+        { heading: "Separate events from the view they build", paragraphs: ["An event records a change, such as a job finishing. A consumer reads it and updates a projection, a view built for reading that information. An event ID distinguishes messages and a version identifies the order of updates for a job."] },
+        { heading: "Handle duplicates and older updates separately", paragraphs: ["Check whether the event ID is already in `seen`. Then apply a new event’s snapshot only if its version exceeds the stored version, as in this week’s Consistency lesson. Record the ID even if the newly seen event was too old to change the view."] },
+        { heading: "Keep messages understandable as code changes", paragraphs: ["An event schema describes the fields and their meanings. An optional new field with a default lets old messages keep working. A changed meaning in an existing field can break consumers even when the message still parses."] }
+      ],
+      example: { setup: "For job j, apply e2 with version 2 done, then e1 with version 1 created, then e2 again.", steps: ["The first e2 moves j from the default version 0 to version 2 and enters `seen`. The next event is new to `seen`, but its version 1 loses the comparison.", "The last e2 is already recorded, so return early. Count two event IDs and one job still at version 2."], result: "The output shows j as (2, \"done\") and two distinct IDs. The view stays current through replay and reordered arrivals." },
+      lab: { trace: "Follow the ID check and the version check. The assertion verifies the final view and the number of unique event IDs.", debug: "If the projection ends as created, check the stored version before writing it.", challenge: "After the assertion, call `apply(\"e3\",\"j\",3,\"archived\")` twice. Print `jobs` and `len(seen)`.", extension: "In a fresh copy, swap the first two events and verify that the projection still ends at version 2." },
+      takeaway: "Use IDs to handle repeated messages and versions to decide which snapshot is current.",
+      check: "How does the program handle a new ID that carries an old version?",
+    },
+    {
+      goal: "Size a worker pool for two tenants and show that their job status records stay separate.",
+      sections: [
+        { heading: "Admit traffic before distributing it", paragraphs: ["The API gateway quota caps each tenant at 40 jobs per second. After admitting those jobs, distribute them round-robin as in Load balancer. Each worker can process 20 jobs per second, with a 70% target so it has spare capacity."] },
+        { heading: "Keep a status view keyed by tenant and job", paragraphs: ["The Event-driven architecture lesson explains why status is a separate view. This lab represents it with tuple keys. Keeping A’s job 0 separate from B’s job 0 preserves tenant-specific state. A provisioned spare supports Availability when a worker is lost."] }
+      ],
+      example: { setup: "A submits 50 jobs per second and B submits 30.", steps: ["Admit 40 from A and 30 from B. A worker’s target load is 20 × 0.7 = 14 jobs per second. Divide 70 by 14 to obtain five active workers.", "Assign 14 jobs to each worker and provision a sixth worker as a spare. Change (A, 0) to done and leave (B, 0) queued."], result: "The output describes six provisioned workers, 70 admitted jobs, and five workers each assigned 14. The state change affects A’s job only." },
+      lab: { trace: "Follow the quota, round-robin assignment, and tenant tuple in the projection. The assertions check per-worker load and B’s unchanged status.", debug: "If both job 0 records change together, inspect whether the tenant is part of the dictionary key.", challenge: "In a copy, set B’s traffic to 15 and update the worker count assertion from your calculation. Trace the busiest worker after distributing 55 jobs.", extension: "Repeat with only four active workers for the original load and compare the busiest worker with the 14-job target." },
+      takeaway: "Admission control, worker sizing, and tenant-aware state protect different parts of the same design.",
+      check: "Why does the printed fleet size exceed the number of workers in the assignment dictionary?",
+    },
+  ],
+  [
+    {
+      goal: "Route an image task to an eligible model by comparing cost per expected success.",
+      sections: [
+        { heading: "Filter for capability and budget", paragraphs: ["A model router chooses which model handles a request. For an image task, first require vision support and a price within the per-call budget. For an eligible model, the estimated success probability must be above zero."] },
+        { heading: "Compare the eligible offers", paragraphs: ["Divide price by success probability to estimate cost per successful outcome across many similar calls. A lower per-call price can be more expensive per success when the model succeeds less often. Estimate success on examples similar to the workload, using comparable benchmarks as in Week 25’s Model registry lesson."] },
+        { heading: "Test routing signals", paragraphs: ["A router might use prompt length as a shortcut for difficulty. Test short difficult inputs and long easy ones to see where that shortcut breaks. Record the chosen model and success of its response separately."] }
+      ],
+      example: { setup: "An image request has a six-cent budget. The text, mini, and full offers cost 1, 4, and 6 cents.", steps: ["Discard text because it has no vision support. Mini and full both meet the budget.", "Calculate 4 ÷ 0.5 = 8 cents per expected success for mini and 6 ÷ 0.9 ≈ 6.67 for full."], result: "The router chooses full. The estimated cost per success is lower even though the price of each call is higher." },
+      lab: { trace: "Read the tuple fields and comprehension filters in `route`. The assertions cover the winner at six cents and no eligible offer at three.", debug: "If text wins, check that the vision flag filters offers before calculating the minimum.", challenge: "After the assertions, append `(\"trial\",True,5,.8)` to `offers`. Try `route(5)` and `route(6)`, and compare its 6.25-cent estimate with the other models.", extension: "Add a vision model with zero success probability and explain why it has no score." },
+      takeaway: "Filter out unsuitable offers before comparing an estimate of useful work per unit cost.",
+      check: "Why does the cheapest offer overall never win an image task here?",
+    },
+    {
+      goal: "Calculate the throughput and waiting time that change when a model processes requests in a batch.",
+      sections: [
+        { heading: "Share a fixed dispatch cost", paragraphs: ["Inference means running a trained model, as introduced in Week 5. Batching runs several items together. The runtime here takes eight milliseconds to dispatch the batch and two more milliseconds per item."] },
+        { heading: "Add time spent waiting for the batch", paragraphs: ["Throughput counts items completed per second of busy runtime. Completion latency also includes time waiting for enough items to arrive. With arrivals spaced three milliseconds apart, the fourth item waits zero and the first waits nine before a four-item batch launches."] },
+        { heading: "Account for different input lengths", paragraphs: ["Padding extends short inputs to match the longest one in some runtimes. Lengths 10, 10, 10, and 90 use 360 token slots after padding but hold only 120 real tokens. Group by similar length when wasted compute matters."] }
+      ],
+      example: { setup: "Compare a batch of one with a batch of four, assuming arrivals every three milliseconds.", steps: ["For one, calculate 8 + 2 = 10 ms and 1,000 ÷ 10 = 100 items per second of busy time.", "For four, calculate 8 + 2 × 4 = 16 ms and 4,000 ÷ 16 = 250 items per second. Average the waits 0, 3, 6, and 9 to get 4.5 ms, then add 16 to get 20.5 ms."], result: "Batching raises the busy-time throughput from 100 to 250 items per second while modeled average completion latency rises from 10 to 20.5 ms." },
+      lab: { trace: "Follow `work` and `waits`. The assertions check one and four items, and the final loop also prints eight.", debug: "If your throughput is correct but latency is too small, check that the mean wait is included.", challenge: "After the assertions, call `batch(2)`. Explain why a 12 ms runtime still gives 13.5 ms average completion latency.", extension: "In a copy, set arrivals five milliseconds apart and revise only the expected latency for the batch of four. Explain which metric stays fixed." },
+      takeaway: "Batching shares runtime overhead while adding wait for the requests collected together.",
+      check: "Why can throughput rise while individual requests take longer?",
+    },
+    {
+      goal: "Calculate request, token, and validated-task throughput from the same completion log.",
+      sections: [
+        { heading: "Set a clear measurement window", paragraphs: ["Throughput measures how much work finishes per unit time. This lab counts completions from second 0 up to but excluding second 10. The right boundary belongs to the next window, letting consecutive windows count each record once."] },
+        { heading: "Choose what counts as useful", paragraphs: ["As in Week 26’s Load testing lesson, divide by elapsed seconds and state the unit. Request throughput counts all completions. Token throughput counts generated pieces of text. Useful throughput counts completions that pass validation, a check of whether the result meets its expected contract."] },
+        { heading: "Compare the unit with the goal", paragraphs: ["Thirty replies of 20 tokens each yield 600 tokens/s. Ten replies of 100 yield 1,000 tokens/s. The first service wins in requests per second and the second in tokens per second. Use validated-task rates when measuring correct deliveries."] }
+      ],
+      example: { setup: "The first four events finish at seconds 1, 3, 6, and 9. They generate 100, 150, 50, and 100 tokens. The second fails validation.", steps: ["Count four completed requests and add the tokens to get 400. Count three validated completions. Exclude the completion at exactly 10.", "Divide each total by ten seconds to get 0.4 requests/s, 40 tokens/s, and 0.3 validated tasks/s."], result: "The 0.1 tasks/s gap between gross and useful rates comes from one failed validation in the window." },
+      lab: { trace: "Follow `window` and the three values in `rates`. The assertions check the rates and count all five events across the boundary.", debug: "If the result includes five completions, check that second 10 is excluded with a strict comparison.", challenge: "After the assertions, calculate the same three rates for `10 <= e[0] < 20`, still dividing by ten seconds.", extension: "Add per-tenant labels in a copy and report both total and useful rates for each group." },
+      takeaway: "State the unit and window together so the rate answers a specific question.",
+      check: "Why can a failed validation still contribute to token throughput?",
+    },
+    {
+      goal: "Trace how two clinics sharing a service keep their cached answers separate.",
+      sections: [
+        { heading: "Identify the tenant and the caller’s role", paragraphs: ["Multi-tenancy means serving multiple organizations with shared software. Each clinic is a tenant in this synthetic example. The `role` argument represents a permission already checked by sign-in. The lab admits only callers with the staff role."] },
+        { heading: "Build a key from the whole reuse context", paragraphs: ["Follow Week 26’s Semantic caching lesson and attach the clinic, role, and policy revision to the question. The four-part tuple distinguishes two identical questions. Changing the revision directs lookups to a new key while the old entry stays in the dictionary."] },
+        { heading: "Check every data path", paragraphs: ["Logical isolation enforces boundaries in shared systems. Physical separation uses dedicated stores or processes. Under either design, test background work, backups, exports, and logs as well as the request path."] }
+      ],
+      example: { setup: "Clinics A and B both use staff role and revision 1 to ask \"hours\".", steps: ["Store \"A hours\" under (A, staff, 1, hours) and \"B hours\" under (B, staff, 1, hours). That yields two keys.", "Look up A at revision 2 and get \"miss\". Look up B at revision 1 and get \"B hours\". A guest is denied before any lookup."], result: "B can still use its first answer after A changes policy, and the guest role receives no cached answer." },
+      lab: { trace: "Follow the role guard and composite key in `ask`. The assertions check denial, A’s revision miss, and B’s hit.", debug: "If A overwrites B, inspect whether the key includes `site` as well as the query.", challenge: "After the assertions, call `ask(\"A\",\"staff\",2,\"hours\",\"A revised hours\")`. Print both revision-2 results and the number of entries.", extension: "Write a small list of export and restore checks that would reveal accidentally mixing these two clinics." },
+      takeaway: "Build tenant and permission context into every cache write and read.",
+      check: "What does changing a revision do to the old dictionary entry?",
+    },
+    {
+      goal: "Turn expected traffic and cache hits into a worker count with a spare.",
+      sections: [
+        { heading: "Estimate work that reaches the model", paragraphs: ["Capacity planning estimates resources needed for future load. This lab scales request rate by the fraction that misses the cache and the expected generated tokens per miss. The result is tokens per second, the same workload unit discussed in Throughput."] },
+        { heading: "Leave headroom and handle a failure", paragraphs: ["A worker can generate 500 tokens/s at full load. Aim for 80% utilization, the share of its full rate you plan to use. That gives 400 usable tokens/s per worker. Round up the demand divided by that rate, then add one spare."] },
+        { heading: "Consider bursts and draining", paragraphs: ["If arrivals rise from below capacity to 110 jobs/s for 40 seconds while the pool serves 80, the queue grows by 1,200 jobs. Once arrivals settle at 60, 20 jobs/s of spare capacity drains the queue in 60 seconds."] }
+      ],
+      example: { setup: "The workload has 20 requests per second. A cache serves 25%, and each miss generates 80 tokens.", steps: ["Compute 20 × 0.75 = 15 misses/s and 15 × 80 = 1,200 tokens/s. Divide by 400 and get three working units.", "Add one spare to get four workers. With no cache, compute 20 × 80 = 1,600 tokens/s, or four active plus one spare."], result: "The example needs four workers with cache hits and five when every request reaches the model." },
+      lab: { trace: "Read `fleet` from the hit-rate check through rounding and the spare. The assertions compare warm and cold cache.", debug: "If the fleet seems too small, check that worker capacity uses 0.8 × 500 and that the spare is added after rounding.", challenge: "After the assertions, print `fleet(30,.5)` and show the miss rate and total tokens per second.", extension: "Estimate two fleet sizes using different token counts for short and long requests. Compare that plan with sizing from one average." },
+      takeaway: "Match the demand and capacity units, then allow for headroom and a lost worker.",
+      check: "How does a lower cache hit rate change the required number of workers?",
+    },
+    {
+      goal: "Size separate text and vision pools and explain why a cold text cache adds two workers.",
+      sections: [
+        { heading: "Identify which model pool receives each request", paragraphs: ["A pool is a group of workers that serve one workload. The Model router lesson distinguishes capabilities such as text and vision. Here the split is already given. Take the arrival rate and remove requests that hit the cache, while assuming vision receives no hits."] },
+        { heading: "Use a sustainable per-worker rate", paragraphs: ["From Capacity planning, use only 80% of the workers’ full throughput and round up to a whole worker. This example sizes active workers. Its given per-worker rates would need measuring at the chosen batch size, as discussed in Inference batching and Throughput."] }
+      ],
+      example: { setup: "Text receives 100 requests/s with a 40% hit rate and 25 requests/s full capacity per worker. Vision receives 12 requests/s and each of its workers can handle 10 requests/s.", steps: ["Text demand is 100 × 0.6 = 60 misses/s. Divide by 25 × 0.8 = 20 requests/s to get three text workers. Vision needs 12 ÷ 8 = 1.5, rounded up to two.", "Set the text hit rate to zero. Demand rises to 100 misses/s, so 100 ÷ 20 = five workers. Vision still needs two."], result: "A cold cache requires two additional text workers. Vision has the same load in both plans." },
+      lab: { trace: "Trace each pool tuple and the division by usable capacity. The assertions verify the two active-pool counts for a warm cache and the cold text count.", debug: "If vision has only one worker, check that `ceil` rounds the fractional result up.", challenge: "After the assertions, print `plan(.2)` and explain how 80 misses per second change the text fleet.", extension: "Using the returned numbers, add one spare to each pool and explain the difference between active and provisioned counts." },
+      takeaway: "Size each workload from its own demand and measured usable capacity.",
+      check: "Which input changes across the two printed plans, and why does it change only one pool?",
+    },
+  ],
+
+  [
+    {
+      goal: "Publish a configuration change and prevent a later proposal based on an older revision from undoing it.",
+      sections: [
+        { heading: "Separate decisions from request execution", paragraphs: ["The control plane manages configuration, policy, and deployment choices. An operator proposes a token limit, measured here in pieces of text. Validate the caller’s role and a limit between 1 and 4,096 inclusive before checking the version."] },
+        { heading: "Check the proposal’s starting revision", paragraphs: ["A revision records which configuration the caller read. Compare it with the latest revision before saving. This check prevents overlapping changes from overwriting each other silently, as version checks protected job status in Week 27’s Consistency lesson."] },
+        { heading: "Confirm workers understand new policy", paragraphs: ["A policy using a new `allowed_regions` field has little effect on an old worker that ignores it. Record the minimum compatible worker version and verify that it is running before activating rules that require it."] }
+      ],
+      example: { setup: "The limit is 256 at revision 1. Two operators separately propose 512 and 128 based on revision 1.", steps: ["Accept 512 first and append it. The history now has two entries, so revision 2 is current.", "The proposal for 128 still names revision 1, so return \"conflict\". A reader proposing it against revision 2 fails the role check."], result: "The history keeps (1, 256) and (2, 512). Neither a stale writer nor a reader can replace the accepted limit." },
+      lab: { trace: "Follow role and range validation, the base comparison, and the append. The assertions cover acceptance, conflict, and denial.", debug: "If a reader gets \"conflict\", inspect whether the role guard ran before the revision check.", challenge: "After the assertions, try `publish(\"operator\",2,4097)`, then `publish(\"operator\",2,4096)`. Verify the latest revision and explain which limit qualifies.", extension: "Add a proposal that names a minimum worker version and use a sample list of worker versions to decide whether this policy can activate." },
+      takeaway: "A policy write needs an authorized operator, valid values, and the version the operator actually reviewed.",
+      check: "How can the second operator retry the proposal after a conflict?",
+    },
+    {
+      goal: "Follow a request through admission and account for tokens when the model uses less than it reserved.",
+      sections: [
+        { heading: "Apply policy in the request path", paragraphs: ["The data plane handles live requests under the rules the control plane publishes. Here admission checks the tenant’s token budget before serving the task. The prompt has a known token cost and the completion ceiling caps how many new tokens can be generated."] },
+        { heading: "Reserve the maximum and return what went unused", paragraphs: ["Reserve prompt plus ceiling first. An unaffordable reservation returns \"busy\". Otherwise charge for the request and return the difference between the ceiling and tokens actually generated. Keep balances per tenant as in Week 28’s Multi-tenancy lesson."] },
+        { heading: "Share one overall deadline", paragraphs: ["A two-second request that spends 350 ms on admission, 450 ms on queueing, and 200 ms on delivery has 1,000 ms left for inference. Track elapsed time across stages, as in Week 27’s API gateway discussion."] }
+      ],
+      example: { setup: "A has 100 tokens. The request needs 30 prompt tokens, reserves up to 50 response tokens, and generates 12.", steps: ["Reserve 30 + 50 = 80 and leave 20. Return 50 − 12 = 38 unused tokens. The resulting balance is 58.", "A second identical request requires 80 again, exceeding 58. Deny admission and keep B’s balance at 100."], result: "The first request costs A 42 tokens. The second is busy even though it might also use only 42, because the service must reserve for up to 80." },
+      lab: { trace: "Trace `reserve` and the two balance updates. The assertions check both requests and tenant isolation.", debug: "If A is left with 20, check whether the unused part of the completion reservation was returned.", challenge: "After the assertions, call `route(\"A\",8,50,20)`. Explain why the exact 58-token reservation passes and calculate the final balance.", extension: "Create a table of admission, queueing, inference, and delivery times for one example and compute how much deadline each stage leaves." },
+      takeaway: "Reserve within each tenant’s budget and settle against the measured use.",
+      check: "Why does A’s second request need more tokens to enter than the first request ultimately used?",
+    },
+    {
+      goal: "Retry a workflow after the worker loses its reply while keeping a single external receipt.",
+      sections: [
+        { heading: "Separate a reply from a committed effect", paragraphs: ["Durable execution means work can resume from records that survive a worker failure. The remote service may complete the job before the worker receives its response. Use the same idempotency key, a stable identifier that lets the remote service recognize a repeated operation."] },
+        { heading: "Checkpoint the result once received", paragraphs: ["A checkpoint stores enough progress to resume. The lab uses two dictionaries to represent persistent stores, one for remote receipts and one for worker checkpoints. A retry contacts the service if the checkpoint is missing, but the receipt key prevents a second effect."] },
+        { heading: "Record outgoing work before sending", paragraphs: ["An outbox stores a message in the same local transaction as the application change. The transaction either saves both together or neither. A later publisher retries delivery using a stable key, similar to duplicate handling in Week 27’s Event-driven architecture."] }
+      ],
+      example: { setup: "The first run for job17 creates receipt 1 and then loses its reply before recording a checkpoint.", steps: ["Retry with the same key. Count another attempt, find receipt 1 already stored, and copy it into `checkpoints`.", "Run job17 a third time. Find the checkpoint and return 1 immediately, leaving the attempts list at two entries."], result: "There are two network attempts and one receipt. Once checkpointed, the job can return its result locally." },
+      lab: { trace: "Trace the append to `attempts`, the remote receipt lookup, the simulated crash, and the checkpoint. The assertions check both counts and the returned receipt.", debug: "If a retry creates receipt 2 for job17, examine whether it used the same key and whether receipts survived the simulated crash.", challenge: "After the assertions, try `run(\"job18\")` twice without a crash. Compare attempts and receipts before and after.", extension: "Sketch your own timeline with a crash just before sending and another just after a remote effect. Mark which store must contain the key at each stage." },
+      takeaway: "Retries recover lost replies when keys and progress records survive the worker.",
+      check: "Why does the third job17 run avoid adding to the attempts list?",
+    },
+    {
+      goal: "Measure downtime and possible data loss separately in a backup restore drill.",
+      sections: [
+        { heading: "Find the newest usable backup", paragraphs: ["A backup snapshot captures data at a point in time. The recovery point objective (RPO) limits how far back you can lose updates. Subtract the snapshot time from the failure time to estimate that loss window."] },
+        { heading: "Measure until the service is back", paragraphs: ["The recovery time objective (RTO) limits time from failure to usable service. Subtract failure time from recovery completion, including checks that restored data can be used. The lab restores a SQLite backup into a fresh in-memory database to verify which rows survive."] },
+        { heading: "Budget the whole drill", paragraphs: ["If detection, approval, restore, and validation take 3, 4, 6, and 5 minutes in sequence, total recovery takes 18 minutes. A faster restore saving two minutes still misses a 15-minute objective. Look for independent preparation that can start sooner."] }
+      ],
+      example: { setup: "A failure happens at minute 75. The newest snapshot is from minute 60 and restoration is complete at minute 83.", steps: ["Compute 75 − 60 = 15 minutes of possible lost updates. This exceeds the 10-minute loss target.", "Compute 83 − 75 = 8 minutes of downtime. This meets the 12-minute downtime target. Confirm that only job 1 is in the backup."], result: "The drill meets its RTO and misses its RPO. Job 2 illustrates a write made after the snapshot that restoration cannot recover." },
+      lab: { trace: "Trace the backup before job 2 and then the restore. The assertions check one restored row and both recovery thresholds.", debug: "If job 2 unexpectedly appears, check when `source.backup(backup)` ran relative to the insert.", challenge: "After the assertions, calculate loss and outage for a hypothetical snapshot at minute 70 and restoration at minute 89. Compare both objectives.", extension: "In a copy, take the backup after inserting job 2 and update the restored-row assertion. Explain which timeline assumption would need updating to claim a shorter loss window." },
+      takeaway: "A backup restore can finish quickly and still lose more updates than the acceptable window.",
+      check: "What changes in this drill if the latest usable backup is from minute 70 and service still returns at 83?",
+    },
+    {
+      goal: "Compare managed and local service costs at the break-even point and when an extra machine is needed.",
+      sections: [
+        { heading: "Separate per-request and fixed costs", paragraphs: ["A trade-off is a choice between designs with different benefits and costs. The managed option costs three cents per request. Local processing costs one cent per request plus a fixed $400 for each machine. Use integer cents so ties are exact."] },
+        { heading: "Count full machines", paragraphs: ["Each local machine supports up to 25,000 requests in the modeled period. Use ceiling division to count machines as in Week 28’s Capacity planning lesson. An extra request beyond that limit can require a full second machine."] },
+        { heading: "Compare more than price", paragraphs: ["One design dominates another if it is at least as good on every relevant measure and better on one. With equal privacy and quality, an 8-cent response at 300 ms dominates a 9-cent response at 350 ms. A 6-cent response at 500 ms leaves a cost and latency choice."] }
+      ],
+      example: { setup: "Compare 20,000 requests, then 25,000 and 25,001 requests, with each machine limited to 25,000.", steps: ["At 20,000 requests, managed costs 3 × 20,000 = 60,000 cents. Local costs 40,000 + 20,000 = 60,000 cents.", "At 25,000 requests, local costs 65,000 cents versus 75,000 managed. The next request requires another machine, so local jumps to 105,001 versus 75,003 managed."], result: "The designs tie at 20,000 and the cheaper design changes across the machine boundary." },
+      lab: { trace: "Trace ceiling division in `costs`. The assertions cover the tie and the first request beyond one machine.", debug: "If local stays cheaper at 25,001, check whether you rounded partial machine demand up.", challenge: "After the assertions, print `costs(40000)` and compare both costs at the second break-even point.", extension: "Add latency and privacy columns to the design comparison and record whether either option meets all your stated constraints." },
+      takeaway: "Capacity steps change the cost curve, so compare options at the expected operating volume.",
+      check: "Why can one additional request change the cheaper design?",
+    },
+    {
+      goal: "Review three candidate architectures against approval, data loss, and recovery requirements.",
+      sections: [
+        { heading: "Write the constraints before judging designs", paragraphs: ["The toy review requires explicit approval, at most five minutes of lost updates, and at most fifteen minutes of downtime. Approval reflects the Control plane lesson. The two time limits come from Disaster recovery and apply independently."] },
+        { heading: "Walk through the failure timeline", paragraphs: ["A synchronous design, a queue-based design, and a standby are represented by their drill results. A standby is a backup system ready to take over. Use the Durable execution lesson to ask what survives failure, then make the Trade-off decision using all the constraints."] }
+      ],
+      example: { setup: "Sync is approved with 8 minutes loss and 10 downtime. Queue is approved with 2 and 12. Standby has no approval and records 0 and 3.", steps: ["Reject sync because 8 exceeds the loss limit. Queue meets both time limits and is approved.", "Reject standby because it lacks approval despite meeting the time limits. Keep queue as the only entry in `passed`."], result: "The result is ['queue']. A fast recovery time alone cannot outweigh a failed requirement." },
+      lab: { trace: "Follow the three Boolean conditions and how `*args` passes the remaining tuple fields. The assertions check the selected design and the exact boundaries.", debug: "If standby appears, inspect whether the approval is required in addition to both time checks.", challenge: "After the assertions, call `review(True,5,15)` and `review(True,5,16)`. Explain why only the first passes.", extension: "Give each design a short written review covering requirements, a simulated failure timeline, and a verdict." },
+      takeaway: "State the gate each rejected design failed and link the accepted design to evidence for every gate.",
+      check: "Which change to the standby record would allow it to pass?",
+    },
+  ],
+  [
+    {
+      goal: "Read two linked synthetic healthcare records and verify that the observation points to a patient in the export.",
+      sections: [
+        { heading: "Identify the resource type and key", paragraphs: ["FHIR stands for Fast Healthcare Interoperability Resources. It defines ways of exchanging healthcare data. A resource is a structured record of a particular type. In this fixture, a Patient stores information identifying a person receiving care and an Observation represents a measurement."] },
+        { heading: "Follow the subject reference", paragraphs: ["Combine `resourceType` and `id` to get a key such as Patient/p1. The Observation’s subject identifies whom it concerns. The lab checks whether it has a status and the subject reference resolves to a Patient. A full FHIR check also tests fields such as the measurement code and rules for the chosen FHIR version."] },
+        { heading: "Choose what the link means over time", paragraphs: ["A link to the current Patient can show later corrections when opened again. For a historical reconstruction, preserve the referenced record version or document the date of the snapshot."] }
+      ],
+      example: { setup: "The export has Patient/p1 and Observation/o1 with status final and subject Patient/p1.", steps: ["Build the index from the two type-and-ID keys. Look up the subject and find a Patient, so one of one links resolves.", "Change the subject reference in a copy to Patient/p2. The row still contains the same fields, but zero of one links now resolve."], result: "The program prints the p1 Patient record. Structural fields and a working link are two checks with different results." },
+      lab: { trace: "Trace how `index` is built and how `linked` looks up the subject. The assertions check the valid link and a missing patient.", debug: "If Patient/p1 does not resolve, compare case and slashes in the index key and reference.", challenge: "After the assertions, evaluate `linked(dict(o, status=\"\"))` and `linked(dict(o, subject={\"reference\":\"Observation/o1\"}))`. Explain each failure.", extension: "Create a second synthetic Patient entry and check the linked result before and after adding it to the index." },
+      takeaway: "FHIR resource links need a matching identity of the expected type.",
+      check: "Could a JSON record parse successfully and still refer to an absent patient?",
+    },
+    {
+      goal: "Resolve a synthetic local patient number by keeping its issuing system with its value.",
+      sections: [
+        { heading: "Keep identity in context", paragraphs: ["A FHIR Patient can include identifiers assigned by different organizations. An identifier system names the namespace, the organization or scheme that gives a number meaning. Two clinics can issue the same string to different people."] },
+        { heading: "Look up a verified crosswalk", paragraphs: ["A crosswalk is a table translating known local identifiers to another set of identifiers. In the lab, a pair such as (urn:demo:a, \"007\") resolves to an internal ID. Treat the number as text so leading zeroes survive. Send unknown pairs for review."] },
+        { heading: "Preserve evidence for corrections", paragraphs: ["A merge combines records believed to describe one person. A split reverses a mistaken merge. Keep source identifiers and the reason and time a link was accepted so a later correction can separate the histories."] }
+      ],
+      example: { setup: "Site A and site B both use \"007\". B also has a verified alternate number \"018\".", steps: ["Combine each 007 with its site namespace. The A pair maps to p1 and the B pair to p2.", "Look up B’s 018 separately and find p1. Search B’s 999 and get \"review\" because the mapping is absent."], result: "B returns [p2, p1, review] for those three numbers. Matching digits alone would have collapsed two people into one key." },
+      lab: { trace: "Read the tuple keys in `crosswalk` and the fallback in `lookup`. The assertions cover cross-site collision, an alternate identifier, and a missing leading zero.", debug: "If the two 007 values collapse, inspect whether a join discarded the identifier system.", challenge: "After the assertions, compare `lookup(\"b\",\"018\")` with `lookup(\"b\",\"18\")` and explain the difference.", extension: "Add a verified synthetic identifier from clinic c with the same digits and check that it resolves independently." },
+      takeaway: "Use both the issuing system and the literal identifier when linking patient records.",
+      check: "Which evidence lets B’s 018 resolve to p1 even though B’s 007 resolves to p2?",
+    },
+    {
+      goal: "Normalize synthetic temperature measurements to one unit before comparing them.",
+      sections: [
+        { heading: "Read what was measured", paragraphs: ["A FHIR Observation represents a measurement or finding. Its quantity can carry a numeric `value` and a unit `code`. The fixture uses `Cel` for degrees Celsius, `[degF]` for degrees Fahrenheit, and `/min` for a frequency, meaning occurrences per minute."] },
+        { heading: "Convert compatible units first", paragraphs: ["If the quantity already uses Celsius, keep it. For Fahrenheit, subtract 32 and multiply by 5/9. A missing value remains None. A frequency describes a different kind of measurement and raises an error here."] },
+        { heading: "Decide which version to include", paragraphs: ["A corrected observation may describe the same event with a replacement value. If 10 corrects an earlier 12, averaging them produces 11, a value neither version reported. Keep the record history and choose one version for the analysis using a documented rule."] }
+      ],
+      example: { setup: "Compare 98.6 degrees Fahrenheit and 37 degrees Celsius in the fixture.", steps: ["A raw mean would be (98.6 + 37) ÷ 2 = 67.8 with mixed units. Convert the first value by calculating (98.6 − 32) × 5/9 = 37.", "Leave the second at 37 °C and average the normalized pair. A quantity of 75 per minute is rejected because it has no temperature conversion."], result: "The meaningful mean for the two synthetic readings is 37 °C. This exercise checks units and arithmetic." },
+      lab: { trace: "Trace how `celsius` reads `value` and `code`. The assertions and exception handler cover conversion, missing data, and a rejected frequency.", debug: "If comparison with 37 fails due to a tiny decimal difference, use `isclose` as shown in the lab.", challenge: "After the original checks, call `celsius(dict(value=32,code='[degF]'))` and `celsius(dict(value=0,code='Cel'))`. Explain why both produce zero.", extension: "Build a small table with a missing value, a compatible unit, and an incompatible unit, and label each processing outcome." },
+      takeaway: "Normalize the unit before combining observations and retain how the value was transformed.",
+      check: "Why should None stay separate from a valid measurement of zero?",
+    },
+    {
+      goal: "Check a synthetic permission rule using time, role, and purpose.",
+      sections: [
+        { heading: "Check the grant’s conditions", paragraphs: ["A consent record can document permission for a particular use of information. This fixture models one teaching rule with an active grant, viewer role, and demo purpose. Every condition must pass before this example returns permission."] },
+        { heading: "Read the time boundaries", paragraphs: ["UTC is a shared time standard. The datetime helper adds its zero offset, +00:00. The interval starts at 09:00 inclusive and ends at 10:00 exclusive. This makes adjacent intervals easy to distinguish at the boundary."] },
+        { heading: "Recheck at the point of release", paragraphs: ["Under a rule that requires permission at delivery, a request accepted at 09:55 can still fail at 10:04 after waiting in a queue. Record which policy and time were checked at both steps so each decision can be explained."] }
+      ],
+      example: { setup: "An active viewer asks to read for the demo at 09:59 UTC, then again at 10:00 UTC.", steps: ["At 09:59, the time falls inside the interval and role and purpose match. Permit the read. At 10:00, the strict end comparison fails.", "Change the 09:59 purpose to export and deny it despite the valid time. Counting 09:00 through 09:59 gives 60 permitted whole-minute instants."], result: "The lab prints 60. Passing the time check is necessary and role, purpose, and active status must also match." },
+      lab: { trace: "Trace `permitted` and the minute loop. The assertions separately cover a permitted time, an expired grant, the wrong purpose, and inactive status.", debug: "If 10:00 passes, inspect the strict comparison with the end time.", challenge: "After the assertions, compare `permitted(utc(\"09:00\"))` with `permitted(utc(\"08:59\"))`. Explain the change at the opening boundary.", extension: "Evaluate a queued demo request at 09:55 and again at 10:04. Record both Boolean results as separate decisions." },
+      takeaway: "A synthetic grant applies only to its stated role, purpose, active state, and time interval.",
+      check: "Why does a permitted demo read at 09:59 give no permission to export at the same time?",
+    },
+    {
+      goal: "Summarize attempted reads from a synthetic audit trail without copying the content of those reads into the log.",
+      sections: [
+        { heading: "Record each attempt consistently", paragraphs: ["An audit trail records who tried an action, when, and what outcome was recorded. FHIR uses the AuditEvent type to exchange security-related event data. This lab keeps a minimal subset with actor, timestamp, action, and outcome."] },
+        { heading: "Count denied attempts as well as permitted ones", paragraphs: ["Log both outcomes and select only fields needed for review. A stamp ending in Z is a time in UTC. Leave the supplied note out of the event so the log contains the event summary without that extra content."] },
+        { heading: "Distinguish permission from delivery", paragraphs: ["A system may approve 100 requests but deliver only 92 results if eight connections fail. A stable operation ID can link attempts, permission decisions, and delivery records. Distinct event IDs help avoid counting duplicate log messages twice."] }
+      ],
+      example: { setup: "Record three attempted reads with outcomes False, True, and False.", steps: ["Map the flags to denied, ok, and denied. Count two denied attempts and three total entries.", "Divide 2 by 3 for the denied fraction. If only the success were recorded, the same calculation would report 0 of 1."], result: "The program prints \"2/3 denied\". Counting all attempts makes the recorded fraction interpretable." },
+      lab: { trace: "Read the fields placed in `events` by `record`. The assertions check three events, absence of the note, and two denials.", debug: "If notes appear in event rows, check whether the code copies `payload` instead of naming the retained fields.", challenge: "After the assertions, call `record(\"demo\",\"2026-01-01T12:00:03Z\",True,note=\"another synthetic note\")` and recalculate the denied fraction.", extension: "Sketch a separate delivery event that could be connected to an allowed read without storing the observation value." },
+      takeaway: "An audit trail explains attempted actions and their documented outcomes with only the relevant fields.",
+      check: "What would a log of successful reads alone imply about the denied fraction?",
+    },
+    {
+      goal: "Run a read-only agent on a linked synthetic fixture and show one permitted result, two refusals, and unchanged source records.",
+      sections: [
+        { heading: "Inspect the linked resources first", paragraphs: ["The fixture contains a Patient and an Observation with a subject link and a Celsius quantity. Use FHIR resource and Observation from this week to identify the patient of the measurement and its unit before asking the agent to read it."] },
+        { heading: "Check and record the request", paragraphs: ["The lab uses a simple rule allowing only read requests for Patient/p1. This is a smaller check than the timed rule in Consent. Append each decision as in AuditEvent, then verify the record’s subject link before returning a copy of its quantity."] }
+      ],
+      example: { setup: "Try read for Patient/p1, read for Patient/p2, and write for Patient/p1 against the same fixture.", steps: ["For the first call, the rule passes and the link matches p1. Return a copy with value 37 and code Cel.", "Reject the read of p2 and the write to p1, and record both attempts. Compare the source with the deep copy from before all calls."], result: "One call returns a measurement and two return None. The source stays identical to its snapshot and the trail shows three policy decisions." },
+      lab: { trace: "Trace the policy branch, reference comparison, and quantity copy. The assertions check the returned value, both denials, and equality with the original source snapshot.", debug: "If changing a returned quantity changes the source, check that the result came from `valueQuantity.copy()`.", challenge: "After the assertions, assign the result of `agent(\"read\",\"Patient/p1\")` to a variable and set its value to 0. Compare `before` and `records` again.", extension: "In a copy, change the Observation subject to Patient/p2 and check the result of a read for p1. Explain what the current trail’s flag measures." },
+      takeaway: "A useful trace shows the permission decision, the matching subject, and whether the read left source data intact.",
+      check: "Why can a rule permit a read while a broken subject link still leaves the caller without a measurement?",
+    },
+  ],
+
+  [
+    {
+      goal: "Check that a request handler and a real local database agree on what happens when a job ID is submitted twice.",
+      sections: [
+        { heading: "Test the boundary between components", paragraphs: ["An integration test runs components together. Here the handler writes to a SQLite database stored in a temporary folder. The database expects a unique job ID through its primary key rule. A successful creation maps to status 201, and a duplicate maps to 409 for conflict."] },
+        { heading: "Read back from a separate connection", paragraphs: ["A transaction groups database operations into a commit. A commit makes accepted changes visible to other connections. A fresh reader verifies that one row persisted, so the test checks both returned status and stored effect."] },
+        { heading: "Test a failure between writes", paragraphs: ["If job creation and a queue entry are committed separately, a crash can leave a visible job that no worker receives. Test this boundary by deliberately interrupting the operation and reading the committed state from another connection. Week 29’s Durable execution lesson explains how an outbox can keep those writes together."] }
+      ],
+      example: { setup: "Submit the identifier \"a\" twice to an empty database.", steps: ["The first insert satisfies the primary key constraint and commits. Return 201. The second tries the same key and SQLite raises IntegrityError. Translate it to 409.", "Open the reader and query all IDs. Find one tuple, (\"a\",), holding the single stored identifier."], result: "Two submissions produce one durable job. The database confirms the handler’s reports." },
+      lab: { trace: "Follow the two calls and the read in the temporary folder. The assertions check both response codes and the separate reader’s one row.", debug: "If the reader sees nothing after 201, check whether the writer committed before opening the reader.", challenge: "After the row assertion and before the connections close, call `submit(\"b\")` and query IDs with ORDER BY id. Expect two distinct rows.", extension: "In a copy, remove the unique constraint and observe which original assertion catches the change." },
+      takeaway: "Test responses and persisted effects at the same component boundary.",
+      check: "What does the second database connection verify that the return code alone cannot?",
+    },
+    {
+      goal: "Test a complete export journey with a deadline and inspect the returned file content.",
+      sections: [
+        { heading: "Exercise the user’s full path", paragraphs: ["An end-to-end test checks a task from its starting interface to the result a user receives. This export fixture models status checks and download inside one function. It advances from queued to running to ready by polling, which means asking for progress repeatedly."] },
+        { heading: "Set a finite budget and verify output", paragraphs: ["If the result never reaches ready within the allotted checks, raise a timeout. A successful run must return the expected rows. The fixture advances one step per poll, so its budget counts checks rather than seconds."] },
+        { heading: "Distinguish one run’s output from another", paragraphs: ["A cached or old report can have the expected filename. Put a unique value in the submitted fixture and verify that it appears in the result alongside the expected fields. This helps tie the observed content to the test run."] }
+      ],
+      example: { setup: "Run an export whose third state is ready and whose file is the two lines id and 42.", steps: ["With limit 2, consume queued and running, then raise TimeoutError because ready was never reached.", "With limit 3, the third poll finds ready. Split the file into [\"id\", \"42\"] and return those two lines."], result: "The shorter budget enforces the deadline. The longer run verifies a specific header and data value from the simulated export." },
+      lab: { trace: "Read the poll loop and exception handler. The checks verify that two attempts time out and three return the file.", debug: "If a timed-out run returns rows, inspect whether download only runs inside the ready branch.", challenge: "After the original checks, call `export(1)` inside a try/except for TimeoutError. State how many states it can consume before timing out.", extension: "In a copy, change the file data to 73 and see which check catches an unexpected row, then align the expected value to the revised fixture." },
+      takeaway: "A complete test checks that the operation finishes within its budget and delivers content from the current run.",
+      check: "How does verifying the value 42 strengthen the test beyond checking for a header?",
+    },
+    {
+      goal: "Check a response against what an existing API consumer expects and identify which server changes it can accept.",
+      sections: [
+        { heading: "Write down fields and meanings", paragraphs: ["An API contract describes valid messages. Here an ID must be a nonempty string and the state must be either queued or done. An enumeration lists the accepted values. A required key must exist and its value must pass the corresponding rule."] },
+        { heading: "Decide which changes preserve compatibility", paragraphs: ["A tolerant reader ignores extra fields like `trace` as long as the required fields still agree. Renaming done to complete changes a known value, so an existing consumer rejects it. This resembles optional fields in Week 27’s Event-driven architecture lesson."] },
+        { heading: "Include units in the contract", paragraphs: ["A number field can pass its type check even after a change from seconds to milliseconds. A field such as `duration_ms` or an explicit unit makes interpretation clear. Add a sample where the unit matters to the consumer."] }
+      ],
+      example: { setup: "Compare the original response, an extra trace field, state \"complete\", and an ID of None.", steps: ["The original ID is a nonempty string and done is accepted. An extra trace field leaves those checks unchanged.", "\"complete\" fails membership in the enumeration. None fails the string check even though the ID key is present."], result: "The four outcomes are True, True, False, and False. The caller can accept extra data while enforcing the fields it depends on." },
+      lab: { trace: "Follow `accepts` in order and read the result list alongside the four fixtures. The assertion checks their exact order.", debug: "If None is accepted, separate presence of the ID key from the type and length of its value.", challenge: "After the assertion, call `accepts(dict(base,id=\"\"))` and `accepts(dict(base,state=\"queued\"))`. Explain both results.", extension: "Add an explicit `duration_ms` field and a check on its unit or interpretation in a toy response contract." },
+      takeaway: "A contract covers required structure, field types, allowed values, and agreed meaning.",
+      check: "Why can the consumer accept trace but reject complete?",
+    },
+    {
+      goal: "Reconstruct one request’s path from an interleaved log using its correlation ID.",
+      sections: [
+        { heading: "Carry the same identifier across stages", paragraphs: ["A correlation ID connects events from one operation. When an API sends work to a queue, include the ID in the envelope, the small message carrying the request’s context. The worker can emit another event with that same ID."] },
+        { heading: "Filter before measuring time", paragraphs: ["Use A to select its log entries before subtracting timestamps. This lab has one simulated clock and records milliseconds. Elapsed time measures the difference between the final and first timestamp."] },
+        { heading: "Account for overlapping work", paragraphs: ["A span is a timed part of a request. Admission taking 10 ms followed by parallel tasks of 80 and 50 ms and then 20 ms of synthesis takes 10 + 80 + 20 = 110 ms. The two parallel spans overlap, so adding all four durations overstates the wait."] }
+      ],
+      example: { setup: "Request A logs API at 0 ms, queue at 8 ms, and worker at 20 ms. B events appear in between.", steps: ["Select A’s entries by the first field. Measure 8 − 0 = 8 ms to the queue and 20 − 8 = 12 ms to the worker.", "Add 8 + 12 or compute 20 − 0. Both give 20 ms for A’s logged interval."], result: "A’s path is API, queue, worker. Adjacent rows in the full log can belong to a different request and would give the wrong timing." },
+      lab: { trace: "Trace how `emit` writes tuples and how the comprehension filters them. The assertions check the order and full interval.", debug: "If a trace seems implausible, check that the ID is carried through both the queue envelope and the worker log.", challenge: "After the assertions, build the B trace using `log`. Compute its two stage intervals and total.", extension: "Sketch parallel retrieval and inference events and mark which timestamps bound the user’s wait." },
+      takeaway: "An operation-wide ID makes a single request’s timeline visible inside shared logs.",
+      check: "Why does using neighboring records in the combined log mix up request timing?",
+    },
+    {
+      goal: "Build a repeatable release archive and verify that its fingerprint changes when its source changes.",
+      sections: [
+        { heading: "Control archive metadata", paragraphs: ["A release artifact is the packaged build you can test or ship. Archive tools can include timestamps and file order, so identical source files may generate different bytes. Here `ZipInfo` supplies a fixed default timestamp and paths are written in sorted order."] },
+        { heading: "Hash the exact packaged bytes", paragraphs: ["Use SHA-256 as in Week 25’s Continuous delivery lesson. The digest is printed as hexadecimal, a base-16 representation, with 64 characters. Compare digests to verify which archive a test or staging system used."] },
+        { heading: "Record related components in a manifest", paragraphs: ["A release manifest lists the versions that were tested together, such as the prompt, embedding encoder, retrieval index, and configuration. This lets an operator understand what changed even when the application files stayed the same."] }
+      ],
+      example: { setup: "Package app.py containing x=1 and VERSION containing 1.0.", steps: ["Sort the two paths and write both files with fixed metadata. Reverse the input dictionary order and package again. Sorting restores the same write order and digest.", "Change app.py to x=2 and package the same two paths again. The bytes of that entry now differ and so does the digest."], result: "The digest length is 64. Its value is stable for this repeated build and can distinguish the changed source." },
+      lab: { trace: "Read `sorted(files)` and the digest calculation. The assertions compare reversed input order and a changed source.", debug: "If reversing entries changes the result, inspect both the write order and the timestamp used for each entry.", challenge: "After the assertions, compare `first` with `package({**files,\"VERSION\":\"1.1\"})`. Explain why changing a version file counts as changed content.", extension: "Write a manifest for a small retrieval service naming which release files and index snapshot must travel together." },
+      takeaway: "Stable build inputs and metadata make tested artifacts easier to identify and reproduce.",
+      check: "Why can the same source files produce different digests with another archive procedure?",
+    },
+    {
+      goal: "Stage a command-line worker in a temporary folder and verify the installed candidate’s success and failure paths.",
+      sections: [
+        { heading: "Stage the file and exercise the boundary", paragraphs: ["A command-line worker reads inputs from standard input, the stream supplied by another program, and sends results to standard output. Staging writes the candidate to a temporary folder. The test launches that exact file in a child Python process to exercise the Week 31 Integration test and End-to-end test boundaries."] },
+        { heading: "Check the contract and the operation ID", paragraphs: ["The API contract here expects an ID that passes Python’s truth test and a text string in JSON. The passing example uses a nonempty ID string. On success the worker keeps the ID for correlation and joins words with single spaces. On malformed input it exits with code 2. This staging evidence attaches to the worker file being considered as a release artifact."] }
+      ],
+      example: { setup: "Send {\"id\":\"A\",\"text\":\"a   b\"} and then an empty job dictionary.", steps: ["Parse the first JSON input, check both fields, and split its text into [\"a\", \"b\"]. Join them as \"a b\" and return the same ID with exit status 0.", "The empty dictionary fails the contract and produces exit status 2. Check both results from the launched worker."], result: "The staging run prints \"v1 passed staging\". The installed worker returns the expected content and rejects the malformed job." },
+      lab: { trace: "Read how `run` passes JSON as input and captures the subprocess reply. The assertions inspect exit status and parsed output.", debug: "If stdout will not parse as JSON, inspect `res.stdout` and `res.stderr` separately. Diagnostic text on stdout can break the client’s parse.", challenge: "After the assertions and inside the temporary folder block, try `run({\"id\":\"B\",\"text\":42})` and compare its return code with 2.", extension: "Inside the same block, run a job with leading and trailing whitespace and confirm that the returned ID and normalized text match your expected result." },
+      takeaway: "Treat the staged file as ready for the next review step when its acceptance and rejection paths both match the contract.",
+      check: "Why must the test check the numeric exit status as well as stdout?",
+    },
+  ],
+  [
+    {
+      goal: "Write an executable README example that a reviewer can run without downloading a model.",
+      sections: [
+        { heading: "Start with a small meaningful result", paragraphs: ["A README introduces a project and tells a reader how to run or verify it. Week 9’s Recall@k lesson measures the fraction of relevant documents found in a result list. A tiny calculation can demonstrate this measure using only document IDs."] },
+        { heading: "Test the example as written", paragraphs: ["Python’s doctest reads examples from a function’s documentation string. It runs the code following >>> and compares its result with the expected line. Use sets to count distinct IDs and keep the empty-reference case explicit because division by zero is undefined."] },
+        { heading: "Give maintainers the context behind the demo", paragraphs: ["Show the fastest route to a reproducible result first. Then include the assumptions, dataset, and known failure cases so a maintainer can judge how far the example generalizes."] }
+      ],
+      example: { setup: "Retrieved IDs are b and c. Relevant IDs are a and b.", steps: ["The shared set is {b}, so the numerator is one. The reference set has two distinct IDs, so divide 1 by 2.", "For empty references the denominator would be zero. Return None and have the documentation test check `is None`."], result: "Recall is 0.5 for the first example and undefined for the second. The two doctests give concrete checks for both behaviors." },
+      lab: { trace: "Read the examples inside `recall` and check where `testmod` returns its counts. The assertion requires two examples and no failures.", debug: "If the empty case returns 0, inspect whether the method distinguishes no relevant documents from retrieving none of a known set.", challenge: "In a copy, add a third doctest for `recall([\"b\",\"b\"],[\"a\",\"b\"])` with expected 0.5, and update the attempted count to three.", extension: "Draft a README command that runs this Python file and show what the reviewer should see when all examples pass." },
+      takeaway: "Executable documentation links a small claim to a check readers can repeat.",
+      check: "Why do two retrieved copies of b still count as only one relevant document found?",
+    },
+    {
+      goal: "Record why a design wins under stated priorities and when that decision should be revisited.",
+      sections: [
+        { heading: "Describe the context and trade-offs", paragraphs: ["An architecture decision record, or ADR, documents a choice, the options considered, and the consequences. This example compares a pipeline for straightforward steps with a graph for branching paths, building on Week 13’s Workflow lesson and Week 15’s Conditional edge lesson."] },
+        { heading: "Make the priorities explicit", paragraphs: ["Give each design a score from 1 to 5 for simplicity and flexibility. Multiply by the importance of each criterion, then add. A 70% simplicity weight leaves 30% for branching. The scores illustrate an argument and depend on how the criteria were chosen."] },
+        { heading: "Write a concrete trigger for review", paragraphs: ["A choice can expire when needs change. An in-process queue loses pending tasks if its worker stops. The first requirement to survive replacement is a clear trigger to reconsider it, even with unchanged traffic."] }
+      ],
+      example: { setup: "The pipeline scores 5 for simplicity and 2 for flexibility. The graph scores 2 and 5 respectively.", steps: ["At 70% simplicity, compute 5 × 0.7 + 2 × 0.3 = 4.1 for the pipeline. The graph gives 2 × 0.7 + 5 × 0.3 = 2.9.", "At 50%, each design has the same 3.5 average. At 30% simplicity, the earlier winners reverse."], result: "The preferred design changes when branching becomes the larger priority. The ADR can preserve the reason behind the original choice." },
+      lab: { trace: "Read each `score` term and compare both designs at the stated weights. The assertions cover the pipeline’s higher score and the tie.", debug: "If higher simplicity favors the graph, check that the first value in each pair receives the simplicity weight.", challenge: "After the assertions, call `compare(60)` and calculate its two scores before reading the output.", extension: "Write a one-paragraph ADR including a measurable condition under which branching would matter enough to reconsider the pipeline." },
+      takeaway: "Record the trade-off and decision criteria so a later reader can see when the choice still fits.",
+      check: "What changes in the recommendation when simplicity drops below half the weight?",
+    },
+    {
+      goal: "Compare a baseline and candidate on the same tasks and show both the improvement and its price.",
+      sections: [
+        { heading: "Use a common set of cases", paragraphs: ["A benchmark report states the test conditions, measured outcomes, and differences. The baseline is the current comparison point. Both versions attempt the same 20 cases so differences can be inspected case by case, as in Week 25’s Model registry lesson."] },
+        { heading: "Record cost per successful case", paragraphs: ["Add the cost of all attempts and divide by successes, using the same idea as Week 28’s Model router. Report success rate and unit cost together. A candidate can improve one measure while costing more on the other."] },
+        { heading: "Inspect cases where the models disagree", paragraphs: ["The important differences are the cases one system solves and the other misses. Check for repeated templates or ambiguous expected answers. Similar cases may act like one source of evidence even if they appear as several rows."] }
+      ],
+      example: { setup: "The baseline wins on cases 1–15 at two cents per attempt. The candidate wins on 3–19 at three cents per attempt.", steps: ["Identify four new wins, 16–19, and two losses, 1–2. Compare 15/20 = 75% with 17/20 = 85%.", "Divide total spend by successes. Baseline is 40 ÷ 15 ≈ 2.67 cents and candidate is 60 ÷ 17 ≈ 3.53 cents per success."], result: "The candidate gains ten percentage points on this fixture with a higher cost per success." },
+      lab: { trace: "Read the two set differences and the report loop. The assertions check gains, losses, and membership in the test set.", debug: "If the gain appears to be six, examine which wins are shared before counting only the new ones.", challenge: "After the original loop, print `sorted(base & new)` and `sorted(cases - (base | new))` to identify shared successes and shared failures.", extension: "Write a report sentence including the fixture size, both rates, and one case where each version failed." },
+      takeaway: "Keep the denominator, cost assumptions, and changed cases visible behind a benchmark claim.",
+      check: "Why can a version that solves more cases still cost more per success?",
+    },
+    {
+      goal: "Repeat a seeded simulation and distinguish an unchanged assumption from sample-to-sample variation.",
+      sections: [
+        { heading: "Make the run repeatable", paragraphs: ["Reproducibility means another run can repeat an experiment from the recorded code, inputs, environment, and settings. A seed is the starting value for a pseudo-random generator. Python’s `Random(seed)` gives this function its own repeatable stream."] },
+        { heading: "Change a seed to measure variation", paragraphs: ["The simulation marks a case correct when a draw is smaller than 0.8. Each run divides successes by 20. A different seed changes the sequence of draws while leaving the assumed success probability at 0.8."] },
+        { heading: "Fingerprint the inputs that matter", paragraphs: ["Hashing filenames alone misses changed labels. Hashing file bytes can detect changed labels and changed row order. Note whether the order matters because a program can learn differently from an altered order even with the same seed."] }
+      ],
+      example: { setup: "Run 20 simulated cases each with seeds 7, 8, and 9.", steps: ["Count 18, 16, and 17 successes and divide by 20 to get 0.90, 0.80, and 0.85. Repeat seed 7 to get 18 successes again.", "Take the mean of the three observed rates to get 0.85. The squared deviations from 0.85 are 0.0025, 0.0025, and 0. Divide their sum by two, one less than the number of runs, to get a sample variance of 0.0025."], result: "The seeded run repeats exactly. The three observed rates vary around the assumed 0.8, and their small sample does not make 0.85 a new model setting." },
+      lab: { trace: "Read how `trial` creates a generator and how the statistics are printed. The assertions check repeatability for seed 7 and valid bounds for all rates.", debug: "If values change when repeating a seed, check that a new generator is initialized inside every trial.", challenge: "After the assertions, print `trial(8)` twice and compare both calls with `rates[1]`.", extension: "Run several more seeds and compare their mean with 0.8. Record the number of trials and seeds in a short reproducibility note." },
+      takeaway: "Record enough inputs to rerun a result and use multiple runs to see how much it varies.",
+      check: "Why can observed fractions differ across seeds even though the code always compares with 0.8?",
+    },
+    {
+      goal: "Use a small capacity estimate to explain a concrete design choice in an interview.",
+      sections: [
+        { heading: "Restate the workload and quantities", paragraphs: ["Concurrency is the number of requests in flight at once. For a stable workload, Little’s law says average concurrency equals arrival rate multiplied by mean time in the system. Requests per second times seconds gives a number of requests."] },
+        { heading: "Turn a mean into a worker decision", paragraphs: ["A replica is one running instance. If it can handle ten concurrent requests but you target 75% occupancy, count 7.5 slots per replica for the planning estimate. Divide average concurrency by this usable estimate and round up, as in Week 28’s Capacity planning. Add a spare separately for one failure."] },
+        { heading: "Tie the arithmetic to a constraint", paragraphs: ["At 20 requests/s, storing 4 KB of metadata per request creates 1,728,000 records per day. At decimal units that is about 6.9 GB per day, or roughly 207 GB in 30 days before index and replication overhead. The estimate helps explain a retention choice."] }
+      ],
+      example: { setup: "Estimate replicas for 120 requests/s with a mean time of 0.25 seconds and ten slots per replica.", steps: ["Calculate 120 × 0.25 = 30 concurrent requests on average. Calculate 10 × 0.75 = 7.5 usable slots per replica.", "Divide 30 by 7.5 to get four active replicas. Add one spare to provision five replicas total."], result: "The estimate gives a starting point. Load testing from Week 26 can show whether it also meets the latency goal under bursts." },
+      lab: { trace: "Trace the units and `ceil` in `replicas`. The assertions compare 120 requests/s with 121, and the print loop adds a spare.", debug: "If you calculate a fractional replica, keep the fraction in the division and round up only the final worker count.", challenge: "After the assertions, call `replicas(120,.5)` and add one spare. Explain the effect of doubled mean time.", extension: "Write a brief interview answer including a volume assumption, your replica estimate, and a measurement that could change it." },
+      takeaway: "Use estimates to connect an assumption to a decision and name how you would test that assumption.",
+      check: "Why does increasing from 120 to 121 requests/s add a replica in this model?",
+    },
+    {
+      goal: "Package a portfolio demo with a README backed by a small result file and three interview prompts.",
+      sections: [
+        { heading: "Tie the claim to the fixture", paragraphs: ["Write a small JSON file of labeled outcomes and a README stating the measured rate and the sample size. This uses the README and Benchmark report lessons. A reviewer can reproduce the claim without credentials or a large toolchain."] },
+        { heading: "Prepare to explain the trade-offs", paragraphs: ["Recompute the rate from the file as in Reproducibility. Explain how the failure can be reproduced, what changes at ten times the load, and what risk remains after the test. Use the Technical interview lesson to turn each answer into a stated observation or estimate."] }
+      ],
+      example: { setup: "Store four outcomes [1, 1, 0, 1] and write a claim of 75% on four synthetic cases.", steps: ["Load the JSON and count three successes in four cases. Divide 3 by 4 to get 0.75.", "Format the value as \"75%\" and find it in the README. Connect the single zero to the prompt about reproducing the failure."], result: "The assertion supports the documented rate for these four cases. The prompts exercise how to explain the result and its limits." },
+      lab: { trace: "Follow the writes, the JSON reload, and the formatted `claim`. The assertion checks that the README contains that value.", debug: "If the claim differs, compare the actual list with the README’s number and use the same denominator.", challenge: "In a copy, change one success to a failure and predict the new claim. Run with the old README, then revise it to state the measured 50%.", extension: "After the assertions and within the temporary folder, add a short note recording the failing case index and a question about testing higher load." },
+      takeaway: "A portfolio claim is easier to verify when it names the fixture and includes the evidence needed to recompute it.",
+      check: "What can a reviewer conclude from the result, given that it covers four synthetic cases?",
+    },
+  ],
+
+  [
+    {
+      goal: "Reconstruct what an electronic health record showed at a particular time, then put visible events in care order.",
+      sections: [
+        { heading: "Separate what happened from when it was known", paragraphs: ["An electronic health record (EHR) organizes information about a person’s care over time, potentially across settings. A sample can be collected well before its result is available. Keep the occurrence time and availability time as distinct fields."] },
+        { heading: "Build the view as it existed then", paragraphs: ["First decide which events were known by the cutoff. Order those visible events by occurrence so the story of care reads naturally. This keeps a later result from turning up in a view that represents an earlier decision."] },
+        { heading: "Keep the source behind a copied fact", paragraphs: ["If a local allergy entry is imported into another view, two records may describe the same original assertion. Preserve the source ID and import relationship so the two rows do not imply two independent confirmations."] }
+      ],
+      example: { setup: "The visit occurred at 9 and was known at 10. The sample was collected at 8 but reported at 13. Follow-up occurred and was known at 11.", steps: ["At 12 the known times 10 and 11 pass, but 13 does not. The timeline gives visit and follow-up.", "By 14 all three pass. Sorting by occurrence puts the sample at 8 ahead of the visit at 9 and follow-up at 11."], result: "The sample appears first in the later view while remaining absent in the earlier one." },
+      lab: { trace: "Read the event triples as occurrence, known time, and name. The assertions compare the noon timeline and the first event at 14.", debug: "If the sample appears at noon, check that the condition uses `known`, not the time collected.", challenge: "After the assertions, print `timeline(10)` and `timeline(13)`. Identify which events become visible exactly at those cutoffs.", extension: "Add a synthetic corrected sample with its own availability time and describe how you would choose which version to display." },
+      takeaway: "Use occurrence time for sequence and availability time to reconstruct what people could know.",
+      check: "Why is the earliest event missing from the noon view?",
+    },
+    {
+      goal: "Count two orders and total three charges for the same visit without duplicating any charge.",
+      sections: [
+        { heading: "Recognize an encounter and its details", paragraphs: ["An electronic medical record (EMR) is the digital chart used by a practice or organization to document care. An encounter is an interaction such as a particular visit. Orders request services or tests. Charges are financial records. Both lists can contain several entries for the same encounter."] },
+        { heading: "Count each kind at the intended level", paragraphs: ["A join matches rows on a shared key. Joining every order to every charge for V1 pairs each charge with both orders. Sum charges and count orders separately for V1, then combine those summaries at the visit level."] },
+        { heading: "Keep visit identity separate from document revisions", paragraphs: ["A note can have draft, signed, and amended versions. These are revisions of a document about one encounter. Keep the stable encounter key and select the appropriate revision for the report’s cutoff."] }
+      ],
+      example: { setup: "Visit V1 has orders L1 and L2 and amounts 300, 500, and 200.", steps: ["Pair each of two orders with three charges and get six rows. The joined sum counts the 1,000 total twice and gives 2,000.", "Sum the three charges once to get 1,000. Separately count the two orders and attach both results to V1."], result: "The output is V1 with 2 orders and 1,000 charge units. Counting at the visit level avoids inflated totals." },
+      lab: { trace: "Read the nested loop in `wrong` and contrast it with the one-loop `amount`. The assertion verifies both numbers.", debug: "If the total is a multiple of what you expect, inspect how many times a single charge appears in the joined rows.", challenge: "After the assertion, append `(\"V2\",900)` to `charges` and rerun the expression filtering by V1. Explain why the total stays 1,000.", extension: "Build a dictionary of encounter totals for both V1 and V2, then combine it with a dictionary of order counts." },
+      takeaway: "Summarize records according to their own relationship to the encounter before reporting them together.",
+      check: "What would happen to the naïve charge total if V1 had three orders?",
+    },
+    {
+      goal: "Decide whether a synthetic exchange request has both a verified person match and an approved route.",
+      sections: [
+        { heading: "Identify records across organizations", paragraphs: ["Health information exchange (HIE) is the sharing of health information between organizations. Facility A’s key 3 and B’s key 8 map to the same synthetic person P through a crosswalk, as in Week 30’s Patient resource lesson."] },
+        { heading: "Check who may exchange and why", paragraphs: ["For this fixture, a person match is one condition. The other is a route that specifies the sending facility, receiving facility, and purpose. The only route allows A to share with B for care."] },
+        { heading: "Evaluate the identity check independently", paragraphs: ["A loose demographic match can link two different people, while an overly strict rule can miss the same person after a name change. Review candidate pairs against separately verified labels to see both kinds of errors."] }
+      ],
+      example: { setup: "A/3 requests B/8 for care, C/1 for care, and B/8 for a survey. All three destination keys map to P.", steps: ["For the B care request, the person matches and (A, B, care) is approved. Permit it.", "The C care request has no A-to-C route, and the survey has no A-to-B survey route. Reject both."], result: "The results are True, False, and False. A verified identity link alone does not authorize sharing." },
+      lab: { trace: "Follow the identity lookup and route tuple in `allowed`. The assertions check the three requests and two unknown identities.", debug: "If two unrecognized local keys are treated as a match, check for the explicit guard against None.", challenge: "After the assertions, call `allowed((\"B\",8),(\"A\",3),\"care\")`. Explain why reversing the direction changes the decision.", extension: "Add one synthetic purpose-specific route and use the same identity pairs to show which requests change." },
+      takeaway: "A permitted exchange requires the intended person and a route approved for that direction and purpose.",
+      check: "Why does knowing that C/1 maps to P still leave the care request denied?",
+    },
+    {
+      goal: "Validate the sequence of a referral and find which wait accounts for most of its turnaround.",
+      sections: [
+        { heading: "Name the workflow states", paragraphs: ["A clinical workflow is the sequence of actions used to provide or coordinate care. A referral asks another service or specialist to handle part of that care. The fixture records when it opens, is sent, is received, and is assigned."] },
+        { heading: "Measure the intervals separately", paragraphs: ["Check that all expected states occur in order and that timestamps never move backward. Then subtract adjacent timestamps. This separates preparation from wait after sending and time to assign after receipt."] },
+        { heading: "Relate backlog to time", paragraphs: ["Week 32’s Technical interview lesson introduced Little’s law. If a stable workflow receives 12 referrals per day and has 24 open on average, its average time in the workflow is 24 ÷ 12 = two days. Use the same start and end points for all counts."] }
+      ],
+      example: { setup: "A referral opens at minute 0, is sent at 5, is received at 35, and is assigned at 42.", steps: ["Check the state list and nondecreasing timestamps. The three intervals are 5, 30, and 7 minutes, and the total is 42.", "Divide the 30-minute send-to-receive interval by 42. About 71% of elapsed time falls there."], result: "The exercise locates the longest interval. Removing the five minutes of preparation would still leave 37 minutes if the other intervals stayed fixed." },
+      lab: { trace: "Read how `valid` compares the state names and uses `zip` on adjacent pairs. The assertions accept the full sequence and reject one with missing steps.", debug: "If a skipped event passes, inspect whether you compare the whole state sequence.", challenge: "After the assertions, call `valid([(0,\"open\"),(5,\"sent\"),(4,\"received\"),(42,\"assigned\")])`. Identify which check rejects it.", extension: "Model receipt at minute 15 and assignment at 22 with the same seven-minute assignment interval. Compute the new queue share and total." },
+      takeaway: "A workflow trace shows which step consumes time and whether the event sequence is complete.",
+      check: "Why does removing a minute of preparation have less effect than removing ten minutes of waiting?",
+    },
+    {
+      goal: "Connect an imaging order, study, and report while counting each image instance once.",
+      sections: [
+        { heading: "Learn the imaging levels", paragraphs: ["A picture archiving and communication system (PACS) stores and shares medical images. A study groups images from one examination. A series groups related images within a study. An instance is an individual stored object, and its identifier can distinguish it from a repeated transfer."] },
+        { heading: "Match the report and count distinct instances", paragraphs: ["The order names the study it requested and the report records which study it describes. Count unique instance IDs per series using sets. The toy keys stand in for identifiers used in DICOM, the format covered in Week 36."] },
+        { heading: "Estimate transfer separately from lookups", paragraphs: ["A metadata request might send only labels or IDs. Transferring a 240 MB study on a sustained 20 megabit/s link takes at least 240 × 8 ÷ 20 = 96 seconds in decimal units. Overhead or competing traffic can add time."] }
+      ],
+      example: { setup: "Order O4 and the draft report refer to study S. The transfers are A/1, A/1, A/2, and B/3.", steps: ["Add A/1 once to its series set. The repeated transfer leaves the set unchanged. Add A/2 and B/3 to their corresponding sets.", "Count two instances for A and one for B. Check that the order and report both use study S even though the report status is draft."], result: "The archive records three unique instances from four transfers, organized as two in series A and one in B." },
+      lab: { trace: "Follow the sets and the order-to-report assertion. The report status field is printed separately from the counts.", debug: "If there are three instances in A, check whether you appended duplicates to a list instead of adding to a set.", challenge: "After the assertions, add instance 3 to series B again, then add instance 4. Print the B count after each addition.", extension: "Estimate transfer time for the same synthetic study at 40 megabit/s and name an assumption that affects that estimate." },
+      takeaway: "Use stable study and instance identifiers to trace records and distinguish repeated messages from new content.",
+      check: "Why does a repeated upload increase messages received without increasing distinct instances?",
+    },
+    {
+      goal: "Follow a synthetic report to its patient and check that a repeated financial event does not double the charge.",
+      sections: [
+        { heading: "Connect records using their identifiers", paragraphs: ["The EHR and PACS lessons showed that different clinical records describe different parts of care. Here visit E belongs to P, study S belongs to E, and report R points to S. Follow those references in that order from report to patient."] },
+        { heading: "Keep a separate financial view", paragraphs: ["As in EMR, count a charge once at the level where it was recorded. Replaying the same event key with identical content is allowed, following Week 27’s Event-driven architecture example. The financial view selects charge records without copying report content into them."] }
+      ],
+      example: { setup: "The event list contains E, S, R, and two identical entries for charge C of 500.", steps: ["Insert events by key. When C repeats, its content matches the existing value, so the dictionary still has one C.", "Look up R to find S, S to find E, and E to find P. Filter the log to charges and sum the one amount of 500."], result: "The printed output identifies P as the patient for report R and lists a single bill entry C for 500." },
+      lab: { trace: "Trace the duplicate assertion in the loop and the report chain after it. The final assertion checks the link to P and the financial total.", debug: "If replay doubles the amount, inspect whether bills were built from raw messages or the keyed log.", challenge: "In a copy, change the second C to 600 and predict which assertion fails before any bill is totaled.", extension: "After the assertions, append a separate distinct charge to `log`, rebuild the charge-only view, and verify that no study or report entry appears." },
+      takeaway: "Record links and stable event keys let you reconstruct the care path and count each charge once.",
+      check: "Why does changing the repeated C amount cause a different result from repeating the same 500?",
+    },
+  ],
+  [
+    {
+      goal: "Check all entries in a synthetic FHIR transaction bundle before committing any of them.",
+      sections: [
+        { heading: "Read each entry as a request plus its resource", paragraphs: ["A FHIR Bundle groups resources or interactions. This example models a transaction, a group of changes that should either all succeed or all fail. R4 is the FHIR version used here. A PUT request names the location where the submitted resource belongs."] },
+        { heading: "Stage changes and commit only after validation", paragraphs: ["Check that each request URL matches the resource type and ID. Store valid entries in a temporary dictionary. If any URL fails, return False before copying staged records to the database. This adds transaction-level behavior to the reference checks in Week 30’s FHIR resource lesson."] },
+        { heading: "Keep search counts separate from entry counts", paragraphs: ["A search bundle can include matching records and related records returned for context. Ten matching observations plus two included patients can produce twelve entries. Inspect the search mode and distinguish page size from reported total matches."] }
+      ],
+      example: { setup: "The bundle contains Patient/p1 and Patient/p2, with the second request URL changed to Patient/p3.", steps: ["The first URL matches its resource and stages p1. The second targets p3 while the resource identifies p2, so validation returns False.", "Skip the database update and check its length. The earlier staged p1 did not reach the database."], result: "The output \"Committed 0\" shows that the simulated transaction rejected the entire group." },
+      lab: { trace: "Read the URL comparison and where `db.update(stage)` runs. The assertion checks both rejection and the empty database.", debug: "If p1 remains after failure, check for an update to `db` inside the validation loop.", challenge: "After the assertion, set `rows[1][\"request\"][\"url\"] = \"Patient/p2\"`, run `apply(db,rows)`, and print the two committed keys.", extension: "Start a new dictionary containing p9 and repeat the failing transaction. Verify that the existing entry is preserved." },
+      takeaway: "Validate the full transaction before publishing any of its changes.",
+      check: "Why is a report of zero committed entries meaningful even though the first request passed?",
+    },
+    {
+      goal: "Follow a mock SMART on FHIR exchange and explain why its session and proof both have to match.",
+      sections: [
+        { heading: "Connect the app session to its launch", paragraphs: ["SMART on FHIR describes how apps launch and receive permission to access FHIR data. The state value ties a returned response to a launch session. This exercise checks a fixed state called session-7."] },
+        { heading: "Compare a verifier with its earlier challenge", paragraphs: ["A verifier is the app’s original string. A challenge is a derived value sent before the exchange. This lab uses SHA-256, then URL-safe Base64, which represents bits as text characters safe for use in a URL. This is a small model of proof key for code exchange, or PKCE."] },
+        { heading: "Keep the active chart tied to the current launch", paragraphs: ["A second app launch can select a different patient. Clear the previous chart context until the new launch resolves so a new grant does not inherit the old patient selection."] }
+      ],
+      example: { setup: "Use a verifier of 43 a characters and its challenge. Try proof and state values against the stored challenge and session.", steps: ["The hash has 32 bytes, or 256 bits. At six bits per Base64url character, round 256 ÷ 6 up to 43 once padding is removed.", "A different state fails even with the right proof. A different proof produces a different challenge and fails even with the right state. The original pair passes."], result: "The lab prints \"Mock grant True\" for the matching pair. It models the two checks with synthetic strings." },
+      lab: { trace: "Trace `challenge` and the two comparisons in `simulate`. The assertions check length and both failure cases.", debug: "If a different verifier passes, check whether the function recomputes its challenge and compares it with `sent`.", challenge: "After the assertions, call `simulate(\"session-7\",\"a\"*42)` and `simulate(\"other\",fixture)`. Name the failed condition for each.", extension: "Sketch two simulated launches with different patient selections and mark when the app can use each one." },
+      takeaway: "Tie the authorization result to the initiating session and the proof associated with it.",
+      check: "Why does a correct session value still fail with a different verifier?",
+    },
+    {
+      goal: "Resolve an Observation’s subject using the full resource reference and check that it names a Patient.",
+      sections: [
+        { heading: "Use the typed identity", paragraphs: ["A resource reference is a pointer from one FHIR record to another. The subject field of an Observation says whom it concerns. Read Patient/p1 as a resource type plus ID, as in Week 30’s FHIR resource lesson. A Practitioner is a healthcare professional record and may share the same ID suffix."] },
+        { heading: "Verify the resource you found", paragraphs: ["Look up the complete reference in `cache`. If the entry is absent or has the wrong type for this exercise, return None. Validating the full link preserves meaning even when two record types use the same short ID."] },
+        { heading: "Choose the right revision", paragraphs: ["A link such as Observation/o7 may resolve to the current revision. Where versioned reads are supported, Observation/o7/_history/2 asks for revision 2. Historical reports can use the older reference to show which value supported the original decision."] }
+      ],
+      example: { setup: "The cache holds Patient/p1 and Practitioner/p1. Try both references and missing Patient/p2.", steps: ["Patient/p1 resolves to a Patient entry, so return it. Practitioner/p1 resolves to a record but fails the expected type comparison.", "Patient/p2 is absent, so return None as well. The identical suffix p1 never decides which entry to choose."], result: "The printed record is the patient p1. A valid-looking reference can fail because its target is missing or of a different type." },
+      lab: { trace: "Follow the nested dictionary lookup in `patient`. The assertions check a missing patient and a practitioner.", debug: "If a practitioner is returned, check the final `resourceType` guard.", challenge: "After the assertions, call `patient({\"subject\":{}})` and `patient(obs(\"p1\"))`. Explain why both miss.", extension: "Add a synthetic Patient/p2 to the cache and repeat the missing-target check in a new print after the original assertions." },
+      takeaway: "Use the complete typed reference and confirm that it fits the caller’s expected role.",
+      check: "What ambiguity would looking up only p1 introduce?",
+    },
+    {
+      goal: "Check a synthetic local registration rule that adds constraints to a base FHIR record.",
+      sections: [
+        { heading: "Read the local rule", paragraphs: ["A FHIR profile tailors a resource’s rules for a particular implementation. The toy clinic requires exactly one registration identifier with a particular system and a nonblank value. A system identifies the issuer, as in Week 30’s Patient resource lesson."] },
+        { heading: "Count the matching identifiers before checking the value", paragraphs: ["Filter identifiers to the registration system. Other identifiers can coexist without counting toward the one allowed local identifier. If there is one local entry, strip surrounding whitespace and require some value to remain."] },
+        { heading: "Check inherited requirements as well", paragraphs: ["A differential lists how a profile changes its parent rules. A snapshot contains the combined structure after inheritance. Use the intended version and its dependencies when checking a real profile so inherited constraints are included."] }
+      ],
+      example: { setup: "Let a be the registration identifier \"7\" and b an identifier from another system. Test [], [b], [a,b], and [a,a].", steps: ["The empty list and [b] both yield zero local entries, so fail. [a,b] yields one local entry with nonblank value 7, so pass.", "[a,a] yields two local entries, so fail even though their values match."], result: "The list [False, False, True, False] shows that the rule counts local entries and checks the one local value." },
+      lab: { trace: "Read the filter and the `and` condition in `valid`. The assertion checks the four fixtures in order.", debug: "If [a,b] fails, check whether you counted every identifier instead of the ones from `system`.", challenge: "After the assertions, call `valid([dict(a,value=\"   \")])` and explain the effect of `strip()`.", extension: "Add a second local rule in a copy and state whether it changes allowed values or the number of entries." },
+      takeaway: "A profile can limit which identifier systems and values satisfy a local requirement.",
+      check: "Why do two matching identifiers fail while one local and one other identifier pass?",
+    },
+    {
+      goal: "Decide whether a synthetic scope permits an operation for the patient named in the grant.",
+      sections: [
+        { heading: "Read what the permission covers", paragraphs: ["A scope is a label for access granted to an application. In the fixture, `patient/Observation.rs` covers read and search for Observation resources tied to a selected patient. The `.rs` suffix represents the two actions here."] },
+        { heading: "Check the requested action and patient together", paragraphs: ["The grant names p1. For every request, check that a patient context exists, the requested patient matches, the expected scope is present, and the action is allowed. This extends the role and purpose checks in Week 30’s Consent lesson with resource and action checks."] },
+        { heading: "Keep search metadata inside the grant", paragraphs: ["If a patient grant allows three of eight stored observations, return only those three in results and counts. An unrestricted total can reveal records the caller may not access."] }
+      ],
+      example: { setup: "The grant covers p1 with scope patient/Observation.rs. Check read p1, search p1, update p1, and read p2.", steps: ["Read and search match both the patient and interactions. Update has the right patient but an unsupported interaction.", "Read p2 uses an allowed interaction for the wrong patient. Mark that request denied."], result: "Two of four requests pass. Each refusal names a different dimension of the grant." },
+      lab: { trace: "Follow the four conditions in `allowed` and read the output in trial order. The assertion covers the two permissions and two refusals.", debug: "If update passes, check membership of `op` in the allowed action set.", challenge: "After the assertions, call `allowed({\"patient\":\"p1\",\"scopes\":set()},\"read\",\"p1\")` and name the failed condition.", extension: "Create a second synthetic grant for p2 and check the same trials, then discuss how a search would restrict counts for each grant." },
+      takeaway: "Resource scope, allowed interaction, and selected patient all shape an access decision.",
+      check: "Why can a permitted search for p1 still exclude observations belonging to p2?",
+    },
+    {
+      goal: "Trace a synthetic chart read from the supplied token to the released Observation, including refusal and integrity checks.",
+      sections: [
+        { heading: "Check the request context before fetching a result", paragraphs: ["The SMART on FHIR and Scope lessons connect a grant to permission and a selected patient. Here a small grant dictionary stands in for completed authorization. A missing token yields 401. A scope lacking permission yields 403. A missing record or another patient’s record yields 404 under the fixture’s rule."] },
+        { heading: "Check the target before returning it", paragraphs: ["Use the Resource reference lesson to verify that the subject target exists. This lab also requires final status and a nonempty code, illustrating fixture-level validation alongside FHIR profile. Invalid internal data blocks release and returns 500. A valid authorized read returns 200."] }
+      ],
+      example: { setup: "Token a is scoped to Patient/p1, token b to Patient/p2, and Observation o1 refers to Patient/p1.", steps: ["Token b fails the subject check and gets 404. Missing credentials give 401. Token a matches the scope and p1, so return o1 and 200.", "Clear `patients` after the successful read. The matching grant and observation still exist, but the missing Patient target now causes 500."], result: "The printed 200 comes from the first authorized read. The final assertion shows that an authorized request can still be blocked when its referenced fixture is broken." },
+      lab: { trace: "Follow the grant lookup, scope test, subject comparison, and local validation. The assertions cover missing credentials, forbidden subject, returned ID, and missing target.", debug: "If b gets a result, inspect which full subject reference is compared with `who`.", challenge: "After the final assertion, restore Patient/p1 to `patients`, set `rows[\"o1\"][\"status\"] = \"preliminary\"`, and explain the result of `get(\"a\",\"o1\")`.", extension: "Add a token granting a different scope after the assertions and print the resulting 403 for o1." },
+      takeaway: "A permitted read needs both the appropriate grant and a record that satisfies the service’s integrity checks.",
+      check: "Why does clearing `patients` change the outcome even though token a still grants the same scope?",
+    },
+  ],
+
+  [
+    {
+      goal: "Group already coded fictional encounters under an ICD category and report encounters separately from people.",
+      sections: [
+        { heading: "Identify the coding edition", paragraphs: ["ICD is the International Classification of Diseases. It groups coded conditions for reporting. Codes and groupings can change by edition. This example uses the World Health Organization’s ICD-10 2019 edition, where J45 is the asthma category."] },
+        { heading: "Count the units named in the report", paragraphs: ["Use the supplied table to group J45.0 and J45.9 under J45. Filter to the named edition first. An encounter is one care interaction, so the same person can contribute several encounter rows. Count unique person IDs separately."] },
+        { heading: "Check for changes across editions", paragraphs: ["An old category with 100 cases could split into two new categories with 60 and 40. Counting only the first creates a 40% apparent decline even if the overall caseload stayed the same. Document the edition and whether groups remained comparable."] }
+      ],
+      example: { setup: "Rows for person 1 contain J45.0 and J45.9. Person 2 has J45.9 in the same edition and person 3 has J45.0 from an unknown edition.", steps: ["Keep the first three rows under J45 and set the unknown edition aside. The filtered list of person IDs is [1, 1, 2].", "Count three qualifying encounter rows. Make a set of the IDs and count two people."], result: "The output names the edition and category and reports three encounters for two people. The fourth row needs its coding edition verified before use." },
+      lab: { trace: "Read the version filter and category lookup. The assertion checks both row count and unique-person count.", debug: "If the unknown edition is counted, inspect whether the edition filter matches the supplied string exactly.", challenge: "After the assertions, append `(2,\"J45.0\",version)` to `rows` and rerun the filter under a new name. Predict both counts.", extension: "Add a count of rows with unknown editions and report it alongside the accepted counts." },
+      takeaway: "Keep the edition and unit of counting attached to a report built from coded encounters.",
+      check: "How can the encounter count rise without adding another person to the category?",
+    },
+    {
+      goal: "Traverse a toy clinical concept hierarchy and explain what a broader ancestor can tell you.",
+      sections: [
+        { heading: "Start with a more specific description", paragraphs: ["SNOMED CT is a clinical terminology for representing concepts such as findings and procedures. Concepts can have more than one broader parent. In the invented example, a left wrist fracture is both a wrist fracture and a left-sided fracture."] },
+        { heading: "Walk upward and count each concept once", paragraphs: ["An ancestor is any concept you can reach by repeatedly following parent links. Use a list for pending concepts and a set for ones already discovered. A broad label supports grouping the specific examples under it, while it leaves details such as side and site unresolved."] },
+        { heading: "Read the clinical context around a term", paragraphs: ["A note saying \"family history of fracture\" uses the same keyword as a current patient fracture. Before selecting a concept, distinguish the person described, whether the text asserts or denies the finding, and when it applies."] }
+      ],
+      example: { setup: "The toy graph links left wrist fracture to wrist fracture and left fracture. Both link onward to fracture.", steps: ["Add both direct parents to the pending list. From either parent, discover fracture as a third ancestor.", "When the next parent leads to fracture again, it is already in `seen`. Four parent edges lead to only three unique ancestors."], result: "The output groups the specific concept under three broader concepts. Starting from fracture alone gives no evidence of a particular wrist or side." },
+      lab: { trace: "Trace how `todo.pop()` and the `seen` check work. The assertion checks the three ancestors and absence of downward traversal.", debug: "If fracture is counted twice, inspect whether you track visited concepts across branches.", challenge: "After the assertion, call `ancestors(\"wrist fracture\")` and `ancestors(\"fracture\")`. Explain how the start point changes the available ancestors.", extension: "In a copy, add a shared broader parent above fracture and recalculate the number of ancestors before updating the expectation." },
+      takeaway: "A clinical hierarchy supports grouping under each applicable parent while preserving the specific source concept.",
+      check: "Why can the exercise group a left wrist fracture under two immediate parents?",
+    },
+    {
+      goal: "Match a synthetic laboratory observation to a narrow LOINC rule using the specimen and unit.",
+      sections: [
+        { heading: "Read the measurement details", paragraphs: ["LOINC gives common identifiers to observations such as laboratory tests. The fixture uses 2345-7 for glucose mass concentration in serum or plasma. A specimen is the material tested. Serum and plasma are components separated from blood under different conditions."] },
+        { heading: "Require the fixture’s context before assigning a code", paragraphs: ["Mass concentration expresses how much mass is present per volume. The toy rule expects mg/dL, milligrams per deciliter, from serum or plasma. Keep every supplied value and specimen even when the rule has no code for the result. Week 30’s Observation lesson explains why the quantity’s unit matters."] },
+        { heading: "Distinguish the order from reported components", paragraphs: ["A laboratory panel is a group of tests ordered together. One panel can return multiple measured values. Count orders by panel identity and analyze the measurements by their individual observation codes."] }
+      ],
+      example: { setup: "Four inputs have value 99 mg/dL and specimens serum, plasma, urine, and None.", steps: ["Serum and plasma satisfy both the specimen and unit tests, so assign 2345-7 to each.", "Urine is outside the supported specimen set and None records an unknown specimen. Leave both codes unresolved and retain the original numeric values."], result: "Two rows receive the code. The other two preserve source information for review." },
+      lab: { trace: "Read the condition in `map_glucose` and inspect the returned dictionary. The assertions check the count of mapped rows and the unchanged urine value.", debug: "If urine is assigned the code, check whether the condition tested specimen as well as unit.", challenge: "After the assertions, call `map_glucose(\"serum\",\"mmol/L\",5)` and inspect both its code and the preserved source fields.", extension: "Add a review-reason field in a copy and distinguish missing specimen, unsupported specimen, and unsupported unit." },
+      takeaway: "A laboratory observation’s code depends on what was measured and the measurement context.",
+      check: "Why does the same value in mg/dL leave the urine record unresolved?",
+    },
+    {
+      goal: "Choose a synthetic medication product by normalizing strength and matching its dosage form.",
+      sections: [
+        { heading: "Identify the product details", paragraphs: ["RxNorm provides normalized names for medications so systems can compare records. An ingredient is the substance in a product. Strength is how much is present, and dosage form describes the physical preparation, such as a tablet or liquid. The DemoX names and product IDs in this lab are invented."] },
+        { heading: "Convert units and match the ordered key", paragraphs: ["Convert grams to milligrams by multiplying by 1,000. Python’s `Decimal` reads the supplied strength strings so decimal values can be compared directly here. Compare ingredient name, normalized strength, and form together."] },
+        { heading: "Distinguish products from ingredient counts", paragraphs: ["A combined tablet could contain substances A and B. Dispensing it is one product event and represents two ingredient exposures. As with Week 33’s EMR joins, count each type of event at its own level."] }
+      ],
+      example: { setup: "The catalogue has DemoX tablets of 5 and 10 mg. Try a \"0.005\" g tablet and a \"5\" mg liquid.", steps: ["Convert 0.005 × 1,000 to get 5 mg. Match (DemoX, 5, tablet) to local-1.", "The liquid gives the same strength but its form is liquid. That exact key is missing, so return None."], result: "The two inputs differ in whether the fixture identifies a product. Strength alone leaves the product’s form unspecified." },
+      lab: { trace: "Read the unit factors and the tuple passed to `products.get`. The assertions check the gram conversion and absence of a liquid match.", debug: "If both 5 and 10 mg match, check whether the product key kept normalized strength as well as the name and form.", challenge: "After the assertions, call `lookup(\"DemoX\",\"0.010\",\"g\",\"tablet\")` and use the conversion to predict the returned local ID.", extension: "Try the same strength with an unsupported unit string and track which branch returns None." },
+      takeaway: "A medication product lookup depends on ingredient, normalized strength, and form.",
+      check: "Why does the synthetic list have two candidates when searched by ingredient alone?",
+    },
+    {
+      goal: "Measure how often a mapping table offers a candidate and how often it supports an automatic exact choice.",
+      sections: [
+        { heading: "List candidates with their relationships", paragraphs: ["Concept mapping connects local terms or codes to a vocabulary used elsewhere. A target can mean the same thing, cover a broader concept, or be one of several plausible choices. Keep the relationship beside the candidate so it can be reviewed."] },
+        { heading: "Use a clear rule for automatic selection", paragraphs: ["Coverage is the fraction of source codes with at least one candidate. This lab automatically accepts only a single exact match. Broader, ambiguous, and missing mappings therefore stay visible for review. This is stricter than simply counting how many keys appear in the table."] },
+        { heading: "Keep context when a local label is overloaded", paragraphs: ["A label can mean different things across departments. Key it with the department or issuing system, like the namespaced identifier from Week 30’s Patient resource lesson. Otherwise even a familiar candidate can be applied to the wrong source concept."] }
+      ],
+      example: { setup: "A has one exact candidate, B one broader candidate, C two exact candidates, and D none.", steps: ["Count A, B, and C as covered, giving 3 ÷ 4 = 0.75. Then apply the unique exact match rule.", "Only A passes. B is broader, C has a conflict, and D is missing, so automatic selection is 1 ÷ 4 = 0.25."], result: "Candidate coverage is 75% and automatic mapping is 25%. The gap shows how many covered records still need a decision." },
+      lab: { trace: "Read both ratios and the two conditions in `choose`. The assertion checks both rates and explicitly rejects the ambiguous C.", debug: "If C is chosen, check whether the function requires exactly one candidate before reading its relationship.", challenge: "After the assertions, replace the mapping for B with `[(\"2\",\"exact\")]`. Recompute coverage and automatic selection separately.", extension: "For the original records, assign a review reason to B, C, and D and use it to group the remaining work." },
+      takeaway: "Report candidate coverage separately from the fraction automatically mapped under your rule.",
+      check: "How could coverage increase while the automatic mapping rate stays the same?",
+    },
+    {
+      goal: "Map fictional diagnosis and laboratory records with different namespaces and keep unmatched rows for review.",
+      sections: [
+        { heading: "Identify the record domain first", paragraphs: ["The ICD and LOINC lessons show that diagnosis codes and laboratory codes describe different things. Both systems in the fixture use local key 7. Require the domain and key together so the reviewed mapping resolves each source record as intended."] },
+        { heading: "Carry the source values and mapping version", paragraphs: ["As in Concept mapping, accept a row only when the fixture contains a reviewed target for its pair. Preserve its original value and unit and tag mapped rows with map-v1. Unmatched rows go to review with the source fields intact."] }
+      ],
+      example: { setup: "The feed has (dx, 7, None), (lab, 7, (92, mg/dL)), and (lab, 8, (3, unknown)).", steps: ["Look up (dx, 7) and record WHO ICD-10 2019 J45.9. Look up (lab, 7) and record LOINC 2345-7 while keeping 92 mg/dL.", "Look up (lab, 8) and find no reviewed pair. Send that original row to review. Count two mapped plus one review, accounting for all three source rows."], result: "The printed values distinguish the two meanings of key 7 and report one row for review. The synthetic map checks only the specified pair." },
+      lab: { trace: "Follow the tuple key and the two output lists. The assertions check input accounting and preservation of the laboratory quantity.", debug: "If both key-7 rows get the same code, inspect whether the lookup dropped the domain.", challenge: "In a copy, append `(\"dx\",8,None)` to `source` before the loop, adjust the expected count to four, and check which list receives it.", extension: "After the assertions, print the mapped laboratory row’s domain, original quantity, target pair, and map version as a readable trace." },
+      takeaway: "A mapping should preserve where each code came from and account for rows it cannot resolve.",
+      check: "What would go wrong if the mapping dictionary used the integer key alone?",
+    },
+  ],
+  [
+    {
+      goal: "Load a synthetic measurement with its person and optional visit while avoiding a false match to another visit.",
+      sections: [
+        { heading: "Read the common structure", paragraphs: ["The OMOP Common Data Model is a common structure for organizing healthcare data for analysis. It represents people, visits, and measurements separately. Each measurement belongs to a person and can carry a visit link when the source provides one."] },
+        { heading: "Validate the explicit link", paragraphs: ["As in Week 33’s EMR lesson, linking by person alone can pair one measurement with every visit for that person. Use the stated visit ID when present and confirm the visit belongs to the same person. Keep a missing visit as None."] },
+        { heading: "Check when events could be observed", paragraphs: ["A cohort is a group selected by stated criteria. An observation period describes the span when a data source could capture someone’s events. An empty table outside that span supplies little evidence about what happened to that person."] }
+      ],
+      example: { setup: "Person 1 has visits V1 and V2. One measurement names V2 and a second has no visit.", steps: ["For the first, verify that person 1 exists and V2 belongs to person 1. Associate it only with V2.", "For the second, verify the person again and preserve the missing visit. A reference to nonexistent V3 fails the check."], result: "One of two accepted measurements is linked to a visit. Both still belong to person 1." },
+      lab: { trace: "Follow `valid(p,v,*rest)` and note that the extra fields are carried by the measurement but unused in the link check. The assertions cover both accepted rows and a missing target.", debug: "If the first measurement appears under both visits, inspect whether the join used only its person field.", challenge: "After the assertions, add `visits[\"V3\"] = 2` and try `valid(1,\"V3\")`. Explain why the presence of the visit is insufficient.", extension: "Add person 2 and two measurements with opposite visit assignments, then check which are accepted." },
+      takeaway: "Validate optional links when supplied and preserve the distinction between unknown and confirmed visits.",
+      check: "Why is a known person with no visit accepted while a known person paired with a mismatching visit is rejected?",
+    },
+    {
+      goal: "Read selected fields from a synthetic medical image header and calculate its samples per frame.",
+      sections: [
+        { heading: "Identify metadata in the header", paragraphs: ["DICOM stands for Digital Imaging and Communications in Medicine. It defines how medical images and related information are stored and exchanged. The header contains metadata, facts such as dimensions and modality. Modality names the imaging method, with MR indicating magnetic resonance."] },
+        { heading: "Choose which fields to release", paragraphs: ["A tag is a structured identifier for a metadata field. An allowlist names the tags the report should copy. This fixture permits modality and row and column counts. Its patient name and private field are left out. Use the PACS lesson in Week 33 to distinguish a metadata report from the image data itself."] },
+        { heading: "Use geometry to order images", paragraphs: ["A frame can include position and orientation information. Alphabetical filenames may put slice 10 before slice 2, and instance numbers can mix series. Establish which series and geometric context the images share before assembling a volume."] }
+      ],
+      example: { setup: "The header names MR and dimensions of 128 rows by 256 columns. It also contains a name field and a private field.", steps: ["Compare the five tags with the allowlist. Retain three tags and omit two.", "Multiply 128 × 256 = 32,768 spatial samples per frame. Actual file bytes also depend on stored representation, compression, and metadata."], result: "The small report contains modality and dimensions. The sample count describes frame geometry without being a file size estimate." },
+      lab: { trace: "Read the tag filter and the dimension multiplication. The assertions check the field count, omitted name tag, and sample count.", debug: "If the name appears, inspect the allowed tag set and whether the filter uses membership in that set.", challenge: "After the assertions, make a copy of `header` with `\"0028,0011\"` set to 128 and rebuild the report. Predict the new samples per frame.", extension: "List which geometric information would be needed to order multiple frames from one series." },
+      takeaway: "Keep header fields purposeful and interpret dimensions as a count of samples until the stored representation is known.",
+      check: "Why can two files with the same row and column count differ in byte size?",
+    },
+    {
+      goal: "Extract and load valid synthetic measurements while preserving zero and recording rejected IDs.",
+      sections: [
+        { heading: "Read the value from the feed", paragraphs: ["ETL means extract, transform, and load. Here extraction receives three dictionaries, transformation takes a numeric value from `valueQuantity`, and loading stores the cleaned value under its ID. Week 30’s Observation lesson distinguishes missing from a real zero."] },
+        { heading: "Validate values and make repeats safe", paragraphs: ["Check for an integer or float and require it to be finite. Missing, infinite, and nonnumeric inputs go to the rejected list. Using a dictionary key for each ID makes replay of identical input idempotent, meaning the stored result stays the same."] },
+        { heading: "Track source updates separately from event time", paragraphs: ["A high-water mark records the last processed update or sequence. A record corrected today may have an earlier clinical time. An incremental pipeline should use a source update clock or change sequence where available so the correction can still enter."] }
+      ],
+      example: { setup: "Records a, b, and c have values 0, missing, and 5.", steps: ["Keep a and c after the type and finite checks. Add b to the rejected list because its quantity has no value.", "Load the same three IDs again. Assigning to a and c replaces those entries with the same values, leaving two stored rows."], result: "The output contains a: 0, c: 5, and rejected ID b. A truth test such as `if x` would incorrectly drop the valid zero." },
+      lab: { trace: "Read the nested `get` for missing fields and the condition before writing the row. The assertions check b’s rejection and the final stored table.", debug: "If a disappears, inspect whether you checked the type and finiteness or accidentally tested truthiness.", challenge: "After the assertions, call `load([{\"id\":\"d\",\"valueQuantity\":{\"value\":True}}])` and verify that d is rejected despite Boolean’s connection to integers in Python.", extension: "After the original output, load a corrected value for c and check that only that keyed entry changes." },
+      takeaway: "Validate the meaning of a value before loading it and keep a review path for rejected IDs.",
+      check: "Why does a second load preserve two rows even though it processes the same three inputs again?",
+    },
+    {
+      goal: "Explain how a computed mean traces back to the versions of its synthetic source measurements.",
+      sections: [
+        { heading: "Record where the result came from", paragraphs: ["Provenance documents the origin of data and how it was transformed. The lab records the parent IDs, a digest of the input data, a processing time, and the transformation label mean-v1. A parent identifies a source version used in the calculation."] },
+        { heading: "Keep the evidence for a corrected result", paragraphs: ["When one reading is corrected, compute a new result with the corrected parent. Serialize input with sorted keys so the digest is stable under key order, in the spirit of Week 31’s Release artifact lesson. Keep the old result available to explain its original inputs."] },
+        { heading: "Version lookup tables too", paragraphs: ["A pipeline using a coding map, such as in Week 35, can change its answer when the map changes even if the Python code stays fixed. Record versions or fingerprints of external inputs as well as code and parameters."] }
+      ],
+      example: { setup: "The original inputs are a1 = 4 and b1 = 8. The corrected version replaces a1 with a2 = 6.", steps: ["For the original result, compute (4 + 8) ÷ 2 = 6 and record parents a1 and b1.", "For the corrected result, compute (6 + 8) ÷ 2 = 7 and record a2 and b1. The serialized input has changed, so its digest changes too."], result: "Each result has evidence for which input versions produced it. The earlier mean remains explainable after the correction." },
+      lab: { trace: "Read `run` and compare `old` with `new`. The assertion checks both means and their different digests.", debug: "If reversing key order changes a digest, inspect whether `dumps` uses `sort_keys=True`.", challenge: "After the assertions, compare `run({\"b1\":8,\"a2\":6},3)` to `new` and identify which metadata can differ while the digest matches.", extension: "Add a mapping version field to an output and explain how you would verify that version later." },
+      takeaway: "Keep the source versions and transformation identity with each derived value.",
+      check: "How can two runs have the same digest and mean but different processing times?",
+    },
+    {
+      goal: "Measure the number of rule violations and the share of affected rows in a synthetic visit extract.",
+      sections: [
+        { heading: "Write clear rules for the extract", paragraphs: ["Data quality checks whether records meet the requirements for a specific use. This report expects unique visit IDs and completed visits with end times at or after their start. The policy flags repeat IDs beginning with their second occurrence."] },
+        { heading: "Separate findings from affected rows", paragraphs: ["One row may violate several rules. Count every error to see types of issues, then count distinct row positions to see how much of the extract needs attention. Divide by the total number of rows for the affected share."] },
+        { heading: "Check whether records fit together", paragraphs: ["A measurement can have a plausible numeric value but link to a visit belonging to another person, as in this week’s OMOP CDM lesson. Report failures supported by structural rules separately from unusual values that need domain review."] }
+      ],
+      example: { setup: "Four rows contain a from 1 to 2, another a from 3 to None, b from 5 to 4, and c from 7 to 8.", steps: ["The second a is both a later duplicate and missing its end. The b row has a reversed time. That makes three violations.", "The violations belong to two row positions, 1 and 2 with indexing starting at zero. Compute 2 ÷ 4 = 0.5 affected."], result: "Half the rows need attention even though three separate issues were recorded." },
+      lab: { trace: "Read the duplicate check and the missing-or-reversed branches. The assertion distinguishes number of errors from affected indices.", debug: "If the affected share is 75%, check whether you divided the number of error entries instead of the number of distinct positions.", challenge: "In a copy, change the repeated a row’s end from None to 4 and revise the expected error count while keeping the affected positions.", extension: "Add a structural check for a measurement whose visit belongs to another person and report its type separately from timing errors." },
+      takeaway: "Count violations and affected records separately so each number answers its own question.",
+      check: "Why does filling a missing end on the repeated a row remove one violation without reducing the affected share?",
+    },
+    {
+      goal: "Transform synthetic FHIR Observations into measurement rows and show where the other rows were rejected.",
+      sections: [
+        { heading: "Resolve the person and map the quantity", paragraphs: ["Following Week 34’s Resource reference and this week’s OMOP CDM lesson, map the Observation’s subject to the internal person ID. Only the demo-index code text with unit U maps to toy-42 in this fixture. Then check whether the quantity’s value is numeric."] },
+        { heading: "Record successes and reasoned failures", paragraphs: ["ETL loads valid facts and Data quality accounts for rejections. Each fact includes the person, mapped concept, numeric value, unit, source ID, and version label v1, connecting it to Provenance. The rejected dictionary records the first failing check for each row."] }
+      ],
+      example: { setup: "Records a, b, and c all have value 4. A refers to Patient/p1 with U, b to missing Patient/p2 with U, and c to Patient/p1 with V.", steps: ["For a, resolve p1 to 101, accept code and unit, and append (101, toy-42, 4, U, a, v1).", "For b, find no person and record \"patient\". For c, resolve p1 but reject V as unsupported and record \"map\". Count one accepted plus two rejected."], result: "The fixture’s yield is 1 ÷ 3. The two reason labels show what needs review before using the extract to select a cohort." },
+      lab: { trace: "Trace the person lookup, mapping check, and type check in order. The assertions verify the single fact, both failure labels, and all three records accounted for.", debug: "If b gets a mapping label, inspect whether the person check takes priority when multiple conditions could fail.", challenge: "In a copy, add `people[\"Patient/p2\"] = 102` before the loop and update the expected fact count and error dictionary. Explain why only b’s outcome changes.", extension: "Add a fourth synthetic Observation with unit U and a string in `valueQuantity[\"value\"]`, then verify a \"value\" rejection and maintain the input accounting assertion." },
+      takeaway: "A pipeline result includes every accepted row’s source link and every rejected row’s reason.",
+      check: "Why would reporting only the one accepted measurement hide two distinct reasons for low yield?",
+    },
+  ],
 ];
