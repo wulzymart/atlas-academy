@@ -1,5 +1,5 @@
-const CACHE='atlas-academy-pages-4.0'
-const SHELL=['./','./index.html','./style.css','./academy.js','./manifest.webmanifest','./icon-192.png','./icon-512.png']
+const CACHE='atlas-academy-pages-5.0'
+const SHELL=['./','./index.html','./style.css','./lesson-copy.js','./academy.js','./manifest.webmanifest','./icon-192.png','./icon-512.png']
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE)
   await cache.addAll(SHELL.map(path=>new Request(path,{cache:'reload'})))
