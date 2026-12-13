@@ -39,21 +39,22 @@ const courses=[
 ['MedMNIST','https://medmnist.com/',0],
 ['HL7 terminology','https://terminology.hl7.org/',0],
 ['DICOM standard · introduction and overview','https://dicom.nema.org/medical/dicom/current/output/chtml/part01/PS3.1.html',0],
-['OWASP GenAI Security','https://genai.owasp.org/',0]
+['OWASP GenAI Security','https://genai.owasp.org/',0],
+...additionalCourses
 ];
 const phases=[
-['AI & ML foundations',1,4,'Understand the mathematics and mechanics behind models.',[0,9,11,12,13]],
-['LLM engineering',5,8,'Engineer applications directly with models and APIs.',[0,11,25,26]],
-['RAG & knowledge engineering',9,12,'Build grounded, measurable knowledge systems.',[0,4,6]],
-['Agentic AI engineering',13,18,'Build autonomous and stateful workflows.',[1,5,6,7,10,27]],
-['Advanced agents & evaluation',19,22,'Make agents reliable, observable and secure.',[3,6,8,10,34]],
-['Production AI & LLMOps',23,26,'Deploy, operate and scale AI services.',[2,4,6,28]],
-['AI systems design',27,29,'Design resilient distributed AI systems.',[2,3,6]],
-['General capstone & career',30,32,'Publish original projects and prepare for interviews.',[3,14,19]],
-['Healthcare informatics',33,36,'Connect interoperable health information systems.',[14,15,16,19,24,32,33]],
-['Clinical ML & medical imaging',37,40,'Build and critically validate clinical models.',[12,13,17,18,20,31]],
-['Clinical LLMs & healthcare agents',41,44,'Apply AI to documentation and administrative workflows.',[5,14,19,23]],
-['Healthcare AI safety & capstone',45,48,'Design trustworthy, governed healthcare AI systems.',[21,22,29,30,34]]
+['AI & ML foundations',1,4,'Understand the mathematics and mechanics behind models.'],
+['LLM engineering',5,8,'Engineer applications directly with models and APIs.'],
+['RAG & knowledge engineering',9,12,'Build grounded, measurable knowledge systems.'],
+['Agentic AI engineering',13,18,'Build autonomous and stateful workflows.'],
+['Advanced agents & evaluation',19,22,'Make agents reliable, observable and secure.'],
+['Production AI & LLMOps',23,26,'Deploy, operate and scale AI services.'],
+['AI systems design',27,29,'Design resilient distributed AI systems.'],
+['General capstone & career',30,32,'Publish original projects and prepare for interviews.'],
+['Healthcare informatics',33,36,'Connect interoperable health information systems.'],
+['Clinical ML & medical imaging',37,40,'Build and critically validate clinical models.'],
+['Clinical LLMs & healthcare agents',41,44,'Apply AI to documentation and administrative workflows.'],
+['Healthcare AI safety & capstone',45,48,'Design trustworthy, governed healthcare AI systems.']
 ];
 // Each lesson consists of five concept–definition pairs plus an implementation assignment.
 const raw=[
@@ -480,7 +481,7 @@ function lessonSections(sections){
   ).join('')
 }
 function lesson(){
-  const w=weeks[current-1],phase=phases[w.phase],i=chapterNo()-1,e=entry(w,i)
+  const w=weeks[current-1],i=chapterNo()-1,e=entry(w,i)
   const items=chapters[w.id].map((_,j)=>entry(w,j))
   const copies=lessonCopy[w.id-1],copy=copies[i],example=copy.example
   const deeper=copy.sections.slice(2)
@@ -519,16 +520,20 @@ function lesson(){
       </article>
       <div class="pager"><a href="${prev}">${i?'Previous chapter':current>1?'Previous week':'Curriculum'}</a><a href="${next}">${i<5?'Next · '+esc(items[i+1].name):'Start assessment'}</a></div>
       <section class="card"><h3>Week ${current} notes</h3><textarea aria-label="Week notes" id="notes" placeholder="Record your predictions, results and remaining questions…">${esc(state.notes[current]||'')}</textarea><small>Saved automatically on this device</small></section>
-      <details class="card section"><summary>Optional resources · requires internet</summary>${prioritize(phase[4]).map(courseLink).join('')}</details>
+      <details class="card section"><summary>Optional resources · requires internet</summary>${weeklyResources[w.id-1].map(assignmentLink).join('')}</details>
       <div class="actions"><button data-go="quiz/${current}">20-question quiz</button><button class="outline" data-done="${current}">${state.done.includes(current)?'✓ Completed (undo)':'Mark week complete'}</button>${current<48?'<button class="outline" data-go="lesson/'+(current+1)+'">Next week</button>':''}</div>
     </div>
   </div>`
 }
 function freshness(i){return [0,1,2,3,7,9,27,28,32,33].includes(i)?0:1}
 function prioritize(ids){return [...ids].sort((a,b)=>Number(!!courses[a][2])-Number(!!courses[b][2])||freshness(a)-freshness(b)||courses[a][2]-courses[b][2])}
-function courseLink(i){
-  const [name,url,price]=courses[i]
-  return `<a class="resource" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)} · ${price?'$'+price:'Free'}<small>${esc(currencyNotes[i])}</small></a>`
+function courseLink(source, title, destination){
+  const [name,url,price]=courses[source];
+  const detail=title||currencyNotes[source];
+  return `<a class="resource" href="${esc(destination||url)}" target="_blank" rel="noopener noreferrer">${esc(name)} · ${price?'$'+price:'Free'}${detail?`<small>${esc(detail)}</small>`:''}</a>`;
+}
+function assignmentLink({source,title,url}){
+  return courseLink(source,title,url);
 }
 
 function questions(w){
@@ -561,7 +566,7 @@ const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,x=
 const key='atlas-academy-pages-study-v1';let state={labs:{},done:[],scores:{},notes:{},tasks:{},theme:'light',answers:{},chapterAnswers:{}};try{const s=JSON.parse(localStorage.getItem(key));if(s)state={...state,...s}}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{toast('Progress could not be saved on this device.')}}
 const navs=[['dashboard','▦','Overview'],['curriculum','▤','Curriculum'],['quizzes','◎','Assessments'],['projects','◇','Portfolio'],['resources','▧','Resources'],['planner','◷','Study planner'],['career','✳','Career readiness'],['settings','⚙','Settings']];
-let page='dashboard', filter='all', term='', projectFilter='all', resourceFilter='all', current=1, installPrompt=null;
+let page='dashboard', filter='all', term='', projectFilter='all', resourceFilter='all', resourceWeek='all', current=1, installPrompt=null;
 function toast(s){$('#toast').textContent=s;$('#toast').style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').style.display='none',3200)}
 function bar(n){return '<div class="bar"><i style="width:'+Math.max(0,Math.min(100,n))+'%"></i></div>'}
 function go(route){location.hash=route}
@@ -584,14 +589,37 @@ let submitted=false;
 function quiz(){let w=weeks[current-1],qs=questions(w),a=state.chapterAnswers[w.id]||{};return '<button class="outline breadcrumbs" data-go="quizzes">All assessments</button>'+title('WEEK '+w.id+' · ASSESSMENT',w.title,'Select one answer per question. Review explanations after submission.')+(submitted?'<div class="card"><h2>Result: '+state.scores[w.id]+'/20</h2><p>'+(state.scores[w.id]>=16?'Target reached!':'Review the explanations and try again.')+'</p><button data-retry>Try again</button></div>':'')+'<form id="quizform">'+qs.map((q,i)=>'<div class="card question"><h3>'+(i+1)+'. '+esc(q.q)+'</h3>'+(q.code?codeBlock(q.code,'Python',false):'')+q.opts.map((o,j)=>'<label class="option '+(submitted?(o===q.a?'correct':a[i]===o?'wrong':''):'')+'"><input type="radio" name="q'+i+'" value="'+j+'" '+(a[i]===o?'checked':'')+' '+(submitted?'disabled':'')+' required> '+esc(o)+'</label>').join('')+(submitted?'<p><strong>'+(a[i]===q.a?'Correct. ':'Review this answer. ')+'</strong>'+esc(q.why)+'</p><a href="'+chapterURL(w,q.source)+'">Review '+esc(w.concepts[q.source][0])+'</a>':'')+'</div>').join('')+(submitted?'':'<button type="submit">Submit assessment</button>')+'</form>'}
 function projectList(){return title('20 PORTFOLIO BUILDS','Project studio','Build progressively, reuse components and polish a few flagship projects.')+'<div class="filters"><select id="projectfilter"><option value="all">All projects</option><option value="general" '+(projectFilter==='general'?'selected':'')+'>General AI</option><option value="health" '+(projectFilter==='health'?'selected':'')+'>Healthcare</option></select></div><div class="grid">'+projects.map((p,i)=>{if(projectFilter==='general'&&i>=12||projectFilter==='health'&&i<12)return '';const n=Object.values(state.tasks[i]||{}).filter(Boolean).length;return '<div class="card project"><div class="row"><span class="pill">'+(i<12?'General AI':'Healthcare AI')+'</span><small>Week '+p[1]+'</small></div><h3>'+p[0]+'</h3><p>'+p[2]+'</p>'+bar(n/checks.length*100)+'<small>'+n+'/'+checks.length+' deliverables</small><div class="actions"><button class="outline" data-go="project/'+(i+1)+'">Project details</button></div></div>'}).join('')+'</div>'}
 function project(){const i=current-1,p=projects[i];return '<button class="outline breadcrumbs" data-go="projects">All projects</button>'+title('PROJECT '+current+' · WEEK '+p[1],p[0],p[2])+'<div class="grid"><div class="card checklist"><h2>Delivery checklist</h2>'+checks.map((c,j)=>'<label><input type="checkbox" data-check="'+i+','+j+'" '+(state.tasks[i]?.[j]?'checked':'')+'> '+c+'</label>').join('')+'</div><div class="card"><h2>Implementation plan</h2><ol class="list"><li>Define intended users, scope and success criteria.</li><li>Choose a minimal architecture and data fixtures.</li><li>Implement the core workflow and evaluate against a baseline.</li><li>Test failures and access boundaries; document limitations.</li><li>Package, deploy and record a demo.</li></ol><p>Healthcare builds use public or synthetic data and require validation before any clinical deployment.</p><button data-go="lesson/'+p[1]+'">Go to related week</button></div></div>'}
-function resources(){return title('CURATED STUDY LIBRARY','Resources','Links checked 11 December 2026. Free resources appear first, with recent dated releases prioritised in each group. Prices are estimates.')+'<div class="filters"><select id="resourcefilter"><option value="all">All resources</option><option value="free" '+(resourceFilter==='free'?'selected':'')+'>Free only</option><option value="paid" '+(resourceFilter==='paid'?'selected':'')+'>Paid only</option></select></div><div class="card">'+prioritize(courses.map((_,i)=>i)).map(i=>({c:courses[i],i})).filter(x=>resourceFilter==='all'||resourceFilter==='free'&&!x.c[2]||resourceFilter==='paid'&&x.c[2]).map(x=>courseLink(x.i)).join('')+'<p style="margin-top:16px">External materials are maintained independently; check current version, access and pricing before starting. Free learning may still incur API costs.</p></div>'}
+function resources(){
+  const selectedWeek=weeks[Number(resourceWeek)-1];
+  const matchesAccess=source=>resourceFilter==='all'||Boolean(courses[source][2])===(resourceFilter==='paid');
+  const links=selectedWeek
+    ?weeklyResources[selectedWeek.id-1].filter(({source})=>matchesAccess(source)).map(assignmentLink)
+    :prioritize(courses.map((_,source)=>source)).filter(matchesAccess).map(source=>courseLink(source));
+  const options=weeks.map(w=>`<option value="${w.id}"${w===selectedWeek?' selected':''}>Week ${w.id} · ${esc(w.title)}</option>`).join('');
+  const empty=selectedWeek
+    ?`<p>No ${esc(resourceFilter)} resources assigned for Week ${selectedWeek.id}.</p><button class="outline" id="reset-resource-access">Show all access types for this week</button>`
+    :'<p>No resources match this access filter.</p>';
+  return title('CURATED STUDY LIBRARY','Resources','Browse the catalog or choose a study week to see exactly what to study.')+`
+    <div class="filters">
+      <select id="resourceweek" aria-label="Study week"><option value="all"${selectedWeek?'':' selected'}>All weeks</option>${options}</select>
+      <select id="resourcefilter" aria-label="Resource access">
+        <option value="all"${resourceFilter==='all'?' selected':''}>Free and paid</option>
+        <option value="free"${resourceFilter==='free'?' selected':''}>Free only</option>
+        <option value="paid"${resourceFilter==='paid'?' selected':''}>Paid only</option>
+      </select>
+    </div>
+    <div class="card">
+      ${links.length?links.join(''):empty}
+      <p>External links require internet. Prices are estimates.</p>
+    </div>`;
+}
 function planner(){return title('15 HOURS / WEEK','Study planner','A flexible rhythm alongside your clinical commitments.')+'<div class="grid"><div class="card"><h2>Weekly timetable</h2><div class="tablewrap"><table><thead><tr><th>Day</th><th>Focus</th><th>Hours</th></tr></thead><tbody>'+[['Monday','Course lectures',2],['Tuesday','Theory & documentation',2],['Wednesday','Coding exercises',2],['Thursday','Practical lab',2],['Friday','20-question quiz',1],['Saturday','Portfolio development',4],['Sunday','Systems design & review',2]].map(x=>'<tr>'+x.map(y=>'<td>'+y+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div><div class="card"><h2>Assessment rubric</h2>'+[['Weekly quiz',20],['Practical lab',30],['Project progress',30],['Technical design',10],['Documentation',10]].map(x=>'<div class="row"><span>'+x[0]+'</span><strong>'+x[1]+'%</strong></div>'+bar(x[1])).join('')+'<p>Target 80% on quizzes; demonstrate the practical assignment independently before moving on.</p></div></div>'}
 function career(){return title('CAREER DEVELOPMENT','Industry readiness','Translate your software and medical experience into demonstrable AI engineering competence.')+'<div class="grid"><div class="card"><h2>Target roles</h2><ul class="list">'+['Applied AI Engineer','Agentic AI Engineer','Healthcare AI Engineer','AI Solutions Engineer','Healthcare Interoperability Engineer','Forward Deployed Engineer','Clinical AI Validation Specialist'].map(x=>'<li>'+x+'</li>').join('')+'</ul><h2>Portfolio evidence</h2><p>Publish original demos, tests, architecture decisions and benchmark reports. A certificate is not a guarantee of employment.</p></div><div class="card"><h2>System design practice</h2><ol class="list">'+['Multi-tenant RAG platform','High availability inference gateway','Multi-agent orchestration','Secure MCP marketplace','Distributed document processing','National health information exchange','Medical transcription at scale','FHIR-native patient record system','Clinical model monitoring','Offline-tolerant hospital AI'].map(x=>'<li>'+x+'</li>').join('')+'</ol></div></div>'}
 function settings(){return title('YOUR DATA','Settings','Progress is stored locally in this browser. Export a backup to move between devices.')+'<div class="card"><h2>Backup and restore</h2><div class="actions"><button id="export">Export progress</button><label class="outline" style="padding:10px;border-radius:9px">Import backup <input id="import" type="file" accept=".json,application/json"></label></div><h2>App installation</h2><p>On Android or desktop, use the browser menu and choose Install app or Add to Home screen. On iOS Safari, use Share → Add to Home Screen. The curriculum is cached after the first successful online visit; external courses still need internet.</p><button id="install2">Install Atlas</button></div>'}
 function install(){if(installPrompt){installPrompt.prompt();installPrompt.userChoice.then(()=>installPrompt=null)}else toast('Open in your browser, then use Install app / Add to Home screen. On iOS use Safari Share.')}
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.go){submitted=false;go(b.dataset.go)}else if(b.dataset.done){let n=+b.dataset.done;state.done=state.done.includes(n)?state.done.filter(x=>x!==n):[...state.done,n];save();render();toast('Progress saved')}else if(b.hasAttribute('data-retry')){submitted=false;state.chapterAnswers[current]={};save();render();window.scrollTo(0,0)}else if(b.id==='menu')$('#sidebar').classList.toggle('open');else if(b.id==='theme'){state.theme=state.theme==='dark'?'light':'dark';save();render()}else if(['install','install2'].includes(b.id))install();else if(b.id==='export'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='atlas-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}});
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.go){submitted=false;go(b.dataset.go)}else if(b.dataset.done){let n=+b.dataset.done;state.done=state.done.includes(n)?state.done.filter(x=>x!==n):[...state.done,n];save();render();toast('Progress saved')}else if(b.hasAttribute('data-retry')){submitted=false;state.chapterAnswers[current]={};save();render();window.scrollTo(0,0)}else if(b.id==='menu')$('#sidebar').classList.toggle('open');else if(b.id==='theme'){state.theme=state.theme==='dark'?'light':'dark';save();render()}else if(b.id==='reset-resource-access'){resourceFilter='all';render();$('#resourcefilter').focus()}else if(['install','install2'].includes(b.id))install();else if(b.id==='export'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='atlas-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}});
 document.addEventListener('input',e=>{if(e.target.id==='notes'){state.notes[current]=e.target.value;save()}if(e.target.id==='search'){term=e.target.value;$('#matches').innerHTML=curriculumResults()}});
-document.addEventListener('change',async e=>{const t=e.target;if(t.id==='filter'){filter=t.value;render()}if(t.id==='projectfilter'){projectFilter=t.value;render()}if(t.id==='resourcefilter'){resourceFilter=t.value;render()}if(t.dataset.lab){state.labs??={};state.labs[t.dataset.lab]=t.checked;const j=chapterNo()-1;$('#labmark'+j).textContent=t.checked?'✓':j+1;save()}if(t.dataset.check){let [i,j]=t.dataset.check.split(',');state.tasks[i]??={};state.tasks[i][j]=t.checked;save()}if(t.id==='import'&&t.files[0]){try{const v=JSON.parse(await t.files[0].text());if(!Array.isArray(v.done)||!v.scores||!v.tasks||!v.notes)throw Error();state={...state,done:v.done.filter(n=>Number.isInteger(n)&&n>=1&&n<=48),scores:v.scores,tasks:v.tasks,notes:v.notes,answers:v.answers||{},chapterAnswers:v.chapterAnswers||{},place:v.place||{},labs:v.labs||{},theme:v.theme==='dark'?'dark':'light'};save();render();toast('Progress restored')}catch{toast('Invalid backup file')}}if(page==='quiz'&&t.name?.startsWith('q')){let i=+t.name.slice(1);state.chapterAnswers[current]??={};state.chapterAnswers[current][i]=questions(weeks[current-1])[i].opts[+t.value];save()}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='filter'){filter=t.value;render()}if(t.id==='projectfilter'){projectFilter=t.value;render()}if(t.id==='resourceweek'){resourceWeek=t.value;render();$('#resourceweek').focus()}if(t.id==='resourcefilter'){resourceFilter=t.value;render();$('#resourcefilter').focus()}if(t.dataset.lab){state.labs??={};state.labs[t.dataset.lab]=t.checked;const j=chapterNo()-1;$('#labmark'+j).textContent=t.checked?'✓':j+1;save()}if(t.dataset.check){let [i,j]=t.dataset.check.split(',');state.tasks[i]??={};state.tasks[i][j]=t.checked;save()}if(t.id==='import'&&t.files[0]){try{const v=JSON.parse(await t.files[0].text());if(!Array.isArray(v.done)||!v.scores||!v.tasks||!v.notes)throw Error();state={...state,done:v.done.filter(n=>Number.isInteger(n)&&n>=1&&n<=48),scores:v.scores,tasks:v.tasks,notes:v.notes,answers:v.answers||{},chapterAnswers:v.chapterAnswers||{},place:v.place||{},labs:v.labs||{},theme:v.theme==='dark'?'dark':'light'};save();render();toast('Progress restored')}catch{toast('Invalid backup file')}}if(page==='quiz'&&t.name?.startsWith('q')){let i=+t.name.slice(1);state.chapterAnswers[current]??={};state.chapterAnswers[current][i]=questions(weeks[current-1])[i].opts[+t.value];save()}});
 document.addEventListener('submit',e=>{if(e.target.id!=='quizform')return;e.preventDefault();const qs=questions(weeks[current-1]);const a=state.chapterAnswers[current]||{};state.scores[current]=qs.filter((q,i)=>a[i]===q.a).length;submitted=true;save();render();window.scrollTo(0,0)});
 window.addEventListener('hashchange',()=>{submitted=false;route()});window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});function online(){$('#online').textContent=navigator.onLine?'● Online':'● Offline'}window.addEventListener('online',online);window.addEventListener('offline',online);online();route();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 

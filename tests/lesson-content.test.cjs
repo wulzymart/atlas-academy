@@ -75,7 +75,7 @@ function loadApp(saved = {}) {
   const storage = new Map([[storageKey, JSON.stringify(saved)]]);
   const classList = { remove() {}, toggle() {} };
   function element(selector) {
-    if (!elements.has(selector)) elements.set(selector, { classList });
+    if (!elements.has(selector)) elements.set(selector, { classList, focus() {} });
     return elements.get(selector);
   }
   const context = vm.createContext({
@@ -110,6 +110,9 @@ function loadApp(saved = {}) {
     change(target) {
       return documentEvents.get('change')({ target: { dataset: {}, ...target } });
     },
+    click(button) {
+      documentEvents.get('click')({ target: { closest: () => ({ dataset: {}, hasAttribute: () => false, ...button }) } });
+    },
     submit() {
       documentEvents.get('submit')({ target: { id: 'quizform' }, preventDefault() {} });
     },
@@ -127,6 +130,59 @@ function verifyInOrder(html, fragments, route) {
     position = start + fragment.length;
   }
 }
+
+test('all weeks have exact assignments shared across lesson routes and the Resources filter', () => {
+  const app = loadApp();
+  const catalogSize = app.evaluate('courses.length');
+  const resourcesIn = html => html.match(/<a class="resource"[^>]*>[\s\S]*?<\/a>/g) || [];
+  assert.equal(resourcesIn(app.navigate('#resources')).length, catalogSize);
+  const allAssignments = app.evaluate('weeklyResources');
+  assert.equal(allAssignments.length, 48);
+  for (let week = 1; week <= 48; week += 1) {
+    const assignments = allAssignments[week - 1];
+    assert.ok(assignments.length, `week ${week}`);
+    assert.equal(new Set(assignments.map(({ url }) => url)).size, assignments.length);
+    app.navigate('#resources');
+    app.change({ id: 'resourceweek', value: String(week) });
+    const filtered = resourcesIn(app.element('#view').innerHTML);
+    assert.equal(filtered.length, assignments.length);
+    for (const { source, title, url } of assignments) {
+      assert.ok(Number.isInteger(source) && source >= 0 && source < catalogSize);
+      assert.ok(title.trim() && new URL(url).protocol === 'https:');
+      assert.ok(filtered.some(link => link.includes(escapeHTML(title)) && link.includes(escapeHTML(url))));
+    }
+    for (let chapter = 1; chapter <= 6; chapter += 1) {
+      assert.deepEqual(resourcesIn(app.navigate(`#lesson/${week}/${chapter}`)), filtered);
+    }
+  }
+});
+
+test('resource access filters apply to the selected week and can be reset from empty results', () => {
+  const app = loadApp();
+  app.navigate('#resources');
+  app.change({ id: 'resourceweek', value: '3' });
+  app.change({ id: 'resourcefilter', value: 'paid' });
+  assert.match(app.element('#view').innerHTML, /No paid resources assigned for Week 3/);
+  app.click({ id: 'reset-resource-access' });
+  assert.match(app.element('#view').innerHTML, /Automatic Differentiation/);
+  assert.match(app.element('#view').innerHTML, /value="3" selected/);
+  app.change({ id: 'resourceweek', value: '8' });
+  app.change({ id: 'resourcefilter', value: 'paid' });
+  assert.match(app.element('#view').innerHTML, /Core Track/);
+  assert.doesNotMatch(app.element('#view').innerHTML, /Supervised Fine-Tuning/);
+  app.change({ id: 'resourcefilter', value: 'free' });
+  assert.match(app.element('#view').innerHTML, /Supervised Fine-Tuning/);
+  assert.doesNotMatch(app.element('#view').innerHTML, /Core Track/);
+  app.change({ id: 'resourceweek', value: 'all' });
+  assert.match(app.element('#view').innerHTML, /PyTorch tutorials/);
+  assert.doesNotMatch(app.element('#view').innerHTML, /Core Track/);
+});
+
+test('weekly resource data is part of the offline app shell', () => {
+  assert.ok(vm.runInNewContext(readAsset('sw.js') + '\nSHELL.includes("./weekly-resources.js")', {
+    self: { addEventListener() {} },
+  }));
+});
 
 test('all 288 lesson routes render their authored outline, code, output and lab controls', () => {
   const app = loadApp();
